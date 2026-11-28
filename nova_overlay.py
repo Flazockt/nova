@@ -440,16 +440,78 @@ SHOP_DRAW = {
                 ("p", (30, 116, 38, 116, 34, 132), "#ff7a1a", "", 1),
                 ("p", (44, 116, 52, 116, 48, 132), "#ff7a1a", "", 1)),
 }
+# Vorschaubilder im großen Shop: Zeichnung der fest eingebauten Teile (wie auf NOVA, Koordinaten relativ zu Mitte/Kopf)
+SHOP_PREVIEW = {
+    "halo": (("o", (-26, -24, 26, -8), "", LIGHT, 3),),
+    "cap": (("r", (-26, -8, 26, 8), PANEL2, ACCENT, 2), ("r", (10, 4, 42, 10), ACCENT, "", 1)),
+    "crown": (("p", (-24, 8, -24, -14, -12, -2, 0, -20, 12, -2, 24, -14, 24, 8), _RED, ACCENT, 2),),
+    "visor": (("p", (-30, 27, 30, 27, 24, 43, -24, 43), "#1a0206", ACCENT, 2),
+              ("l", (-18, 31, 18, 31), "", LIGHT, 2)),
+    "scarf": (("p", (-28, 68, 28, 68, 21, 84, -21, 84), EDGE, ACCENT, 2),
+              ("p", (12, 80, 27, 78, 31, 111, 18, 105), _RED, EDGE, 2)),
+    "wings": (("p", (-27, 79, -46, 57, -79, 62, -59, 82, -76, 96, -39, 96), "#3a1218", ACCENT, 2),
+              ("p", (27, 79, 46, 57, 79, 62, 59, 82, 76, 96, 39, 96), "#3a1218", ACCENT, 2)),
+    "headset": (("a", (-36, 2, 36, 66, 0, 180), "", ACCENT, 4),
+                ("r", (-39, 27, -27, 54), PANEL2, EDGE, 2), ("r", (27, 27, 39, 54), PANEL2, EDGE, 2)),
+    "tophat": (("r", (-30, -4, 30, 4), PANEL2, ACCENT, 2), ("r", (-19, -34, 19, -4), PANEL2, ACCENT, 2),
+               ("r", (-19, -14, 19, -7), _RED, "", 1)),
+    "ears": (("p", (-30, 12, -26, -14, -8, 2), PANEL2, ACCENT, 2),
+             ("p", (30, 12, 26, -14, 8, 2), PANEL2, ACCENT, 2)),
+    "antenna": (("l", (0, 2, 4, -26), "", ACCENT, 3), ("o", (-2, -34, 10, -22), LIGHT, ACCENT, 2)),
+    "glasses": (("o", (-25, 24, -5, 44), "", LIGHT, 3), ("o", (5, 24, 25, 44), "", LIGHT, 3),
+                ("l", (-5, 33, 5, 33), "", LIGHT, 3)),
+    "mustache": (("p", (-22, 52, -6, 46, 0, 50, 6, 46, 22, 52, 10, 58, 0, 54, -10, 58), "#2a0d12", ACCENT, 2),),
+    "mask": (("p", (-27, 46, 27, 46, 21, 68, -21, 68), PANEL2, ACCENT, 2),
+             ("l", (-12, 50, -12, 64), "", EDGE, 2), ("l", (0, 50, 0, 64), "", EDGE, 2),
+             ("l", (12, 50, 12, 64), "", EDGE, 2)),
+    "bowtie": (("p", (0, 78, -20, 68, -20, 88), _RED, ACCENT, 2), ("p", (0, 78, 20, 68, 20, 88), _RED, ACCENT, 2),
+               ("o", (-5, 73, 5, 83), ACCENT, "", 1)),
+    "chain": (("a", (-26, 54, 26, 102, 200, 140), "", LIGHT, 3),
+              ("p", (0, 96, -7, 104, 0, 114, 7, 104), ACCENT, LIGHT, 2)),
+    "cape": (("p", (-30, 72, -52, 135, -14, 128), "#8a0f22", ACCENT, 2),
+             ("p", (30, 72, 52, 135, 14, 128), "#8a0f22", EDGE, 2)),
+    "backpack": (("r", (28, 78, 52, 118), PANEL2, ACCENT, 2), ("r", (32, 98, 48, 112), "", EDGE, 2)),
+}
 # ---- Kisten (CS-Stil): Seltenheit je Teil nach Preis, oder shop.json -> "rarity": common|uncommon|rare|epic|legend|mythic ----
 RARITIES = (("common", "Gewöhnlich", "#8a9bb0"), ("uncommon", "Ungewöhnlich", "#5e98d9"),
             ("rare", "Selten", "#4b69ff"), ("epic", "Episch", "#8847ff"),
             ("legend", "Legendär", "#d32ce6"), ("mythic", "Mythisch", "#eb4b4b"))
 # key -> (Name, Preis, Icon, Gewichte je Seltenheit); Duplikate geben 50 % des Teilpreises zurück
-CASES = {"basic": ("Standard-Kiste", 40, "📦", (60, 25, 10, 4, 0.9, 0.1)),
-         "prem": ("Premium-Kiste", 100, "🎁", (20, 35, 25, 13, 5, 2)),
-         "elite": ("Elite-Kiste", 250, "💎", (0, 5, 25, 40, 22, 8))}
+CASES = {"basic": ("Standard-Kiste", 40, "📦", (60, 25, 10, 4, 0.97, 0.03)),
+         "prem": ("Premium-Kiste", 100, "🎁", (20, 35, 25, 14, 5.6, 0.4)),
+         "elite": ("Elite-Kiste", 250, "💎", (0, 5, 25, 43, 26, 1))}
 SHOP_RARITY = {}
 CASE_TILE = 104
+CASE_TICK_GAP = 0.11              # Mindestabstand der Tick-Töne beim Drehen (Sekunden)
+# Fundsachen in den Spielen (nur beim aktiven Spielen)
+FARM_LOOT_CHANCE = 1 / 900        # je aktiver Sekunde in der Daten-Farm (~1 Fund je 15 Min)
+FARM_ACTIVE_SECS = 60             # "aktiv" = Fenster im Fokus und Klick/Taste in den letzten x Sekunden
+RPG_LOOT_CHANCE = 0.04            # je betretenem Raum: Cosmetic-Kiste
+RPG_LOOT_COOLDOWN = 180           # Sekunden Mindestabstand zwischen zwei Kisten
+GAME_SHINY_CHANCE = 0.05          # Anteil der Funde, die Shiny sind
+# Shiny: Regenbogen-Variante JEDES Teils, gibt es aus Kisten und selten in Farm/RPG
+SHINY_CHANCE = {"basic": 0.02, "prem": 0.03, "elite": 0.05}
+
+
+SHINY_FRAMES = 24                 # so viele Farbphasen hat ein Shiny-PNG (laufen im Kreis)
+
+
+def rainbow_image(im, shift=0):
+    """Regenbogen-Version eines RGBA-Bildes: Farbton läuft von links nach rechts, Form/Helligkeit/Alpha bleiben.
+    shift (0-255) verschiebt den Regenbogen -> mehrere Phasen ergeben eine Animation."""
+    try:
+        im = im.convert("RGBA")
+        hsv = im.convert("RGB").convert("HSV")
+        _, sat, val = hsv.split()
+        hue = Image.linear_gradient("L").transpose(Image.ROTATE_90).resize(im.size)
+        if shift:
+            hue = hue.point(lambda v: (v + shift) % 256)
+        sat = sat.point(lambda v: 150 + v * 105 // 255)           # auch graue/weiße Teile werden bunt
+        out = Image.merge("HSV", (hue, sat, val)).convert("RGB").convert("RGBA")
+        out.putalpha(im.getchannel("A"))
+        return out
+    except (OSError, ValueError, AttributeError):
+        return im
 
 
 def rar_index(key):
@@ -599,6 +661,20 @@ EMOTIONS = (
     ("phone", "Telefon (Bild)"),
     ("phone_talk", "Telefon sprechend"),
     ("crosshair", "Fadenkreuz"),
+    ("rpg", "RPG seitlich"),
+    ("rpg_down", "RPG vorne"),
+    ("rpg_up", "RPG hinten"),
+)
+# Aufbau des Emotionen-Fensters: Reiter -> (Schlüssel, kurze Erklärung) in Anzeige-Reihenfolge
+EMOTION_GROUPS = (
+    ("🙂 Stimmungen", (("neutral", "Standardbild, auch Ersatz für fehlende"), ("happy", "Gute Laune"),
+                      ("hungry", "Braucht Futter"), ("bored", "Will beschäftigt werden"),
+                      ("sleepy", "Wenig Energie"))),
+    ("💥 Aktionen", (("sit", "Während Musik läuft"), ("air", "Beim Werfen und Schütteln"),
+                    ("burst", "Nach hartem Wandaufprall"), ("crosshair", "Zielbild"))),
+    ("📞 Telefon", (("phone", "Im Telefon-Modus"), ("phone_talk", "Wenn sie am Telefon spricht"))),
+    ("🎮 RPG-Figur", (("rpg_down", "Blick nach unten"), ("rpg_up", "Blick nach oben"),
+                     ("rpg", "Seitlich: Bild schaut nach rechts, links wird gespiegelt"))),
 )
 EMO_ART = {"music": "sit"}          # interne Emotion -> Bild/Text-Schlüssel
 GAME_LABELS = {"dots": "Datenpunkte", "reflex": "Reflex", "jump": "Hüpfen",
@@ -1538,6 +1614,9 @@ RPG_IMPLANTS = {
     "beam": ("Strahl-Kern", "Schwertstrahl schon ab 60% Herzen"),
     "titan": ("Titan-Rahmen", "+2 Herzen Maximum"),
     "servo": ("Servo-Beine", "+20% Lauftempo"),
+    "phase": ("Phasen-Rolle", "Ausweichrolle lädt doppelt so schnell"),
+    "combo": ("Kombo-Chip", "Kombo-Fenster 5 s statt 3 s"),
+    "exec": ("Exekutor", "Gegner unter 20% HP sterben sofort"),
 }
 RPG_MUTATORS = {
     "surge": ("ÜBERSPANNUNG", "Gegner schneller, +25% Credits"),
@@ -2104,13 +2183,13 @@ def sanitize_daily(raw):
 
 def default_state():
     return {"food": 80.0, "fun": 80.0, "energy": 80.0,
-            "points": 0, "xp": 0, "name": "", "owned": [], "worn": [], "acc_pos": {}, "words": {},
+            "points": 0, "xp": 0, "name": "", "owned": [], "worn": [], "shiny": [], "shiny_on": [], "acc_pos": {}, "words": {},
             "emotion_images": {}, "emotion_texts": {}, "emotion_setup_done": False,
             "highscores": {}, "window_mode": False, "mini_auto": True,
             "mini_manual": False, "walking": True, "voice_enabled": False,
             "phone_mode": False, "phone_image": "", "phone_talk_image": "",
             "living_mode": False, "cursor_play": True, "sys_monitor": False, "synth_voice": True,
-            "controlled_apps": [], "fav_apps": [], "sites": [], "notes": "", "spotify_mode": True, "physics": True, "sfx": True, "burst_mode": False, "peer_mode": True, "store_mode": False, "screenshot_nova": True,
+            "controlled_apps": [], "fav_apps": [], "sites": [], "notes": "", "spotify_mode": True, "physics": True, "sfx": True, "burst_mode": False, "peer_mode": True, "store_mode": False, "screenshot_nova": True, "taskbar_show": True, "lucky_count": 0,
             "accent": "Rot", "fps": 30, "bubble_dy": 0, "hud_dy": 0, "sprite_scale": 1.0, "foot_pct": 0.0, "foot_sit": 0.0, "foot_air": 0.0, "ground_offset": 0,
             "idle": default_idle(), "timer": {"end": 0.0, "total": 0.0, "label": ""},
             "rpg": default_rpg(),
@@ -2145,6 +2224,10 @@ def sanitize_state(state):
     for k in ("owned", "worn"):
         value = state.get(k, [])
         state[k] = [x for x in value if x in SHOP] if isinstance(value, list) else []
+    sh = state.get("shiny")
+    state["shiny"] = list(dict.fromkeys(x for x in sh if x in SHOP)) if isinstance(sh, list) else []
+    so = state.get("shiny_on")
+    state["shiny_on"] = [x for x in dict.fromkeys(so) if x in state["shiny"]] if isinstance(so, list) else []
     pos = state.get("acc_pos")
     state["acc_pos"] = {k: [float(v[0]), float(v[1]), float(v[2])] for k, v in pos.items()
                         if k in SHOP and isinstance(v, (list, tuple)) and len(v) == 3
@@ -2172,8 +2255,12 @@ def sanitize_state(state):
     state["words"] = dict(list(words.items())[:MAX_WORDS])
     for k in ("emotion_setup_done", "window_mode", "mini_auto", "mini_manual",
               "walking", "voice_enabled", "phone_mode", "living_mode", "cursor_play",
-              "sys_monitor", "synth_voice", "ai_enabled", "spotify_mode", "physics", "sfx", "burst_mode", "peer_mode", "store_mode", "screenshot_nova"):
+              "sys_monitor", "synth_voice", "ai_enabled", "spotify_mode", "physics", "sfx", "burst_mode", "peer_mode", "store_mode", "screenshot_nova", "taskbar_show"):
         state[k] = bool(state.get(k, base[k]))
+    try:
+        state["lucky_count"] = max(0, int(state.get("lucky_count", 0)))
+    except (TypeError, ValueError):
+        state["lucky_count"] = 0
     for k, lo, hi in (("bubble_dy", -90, 280), ("hud_dy", 0, 320)):
         try:
             state[k] = min(hi, max(lo, int(state.get(k, 0))))
@@ -3100,7 +3187,13 @@ class CosmeticPiece:
 
 class Nova:
     def __init__(self):
+        if IS_WIN:
+            try:                                           # eigene App-Identität statt "Python"
+                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("NOVA.Overlay")
+            except (AttributeError, OSError):
+                pass
         self.root = tk.Tk()
+        self.root.title("NOVA")                            # Name im Taskmanager / Taskleiste
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
         self.root.config(bg=TRANS)
@@ -3431,6 +3524,7 @@ class Nova:
         self.apply_idle_offline()
         if STARTUP_ANIMATION and not self.phone_mode:
             self.boot_started = time.monotonic()
+        self.root.after(800, self.apply_taskbar)
         self.tick()
         self.root.mainloop()
 
@@ -3472,51 +3566,77 @@ class Nova:
         win.attributes("-topmost", True)
         win.resizable(False, False)
         win.configure(bg=PANEL)
-        width, height = 960, 690
+        width, height = 820, 640
         x = max(0, (win.winfo_screenwidth() - width) // 2)
         y = max(0, (win.winfo_screenheight() - height) // 2)
         win.geometry(f"{width}x{height}+{x}+{y}")
 
         title = "Richte NOVAs Emotionen ein" if first_run else "Emotionen bearbeiten"
         tk.Label(win, text=title, bg=PANEL, fg=ACCENT,
-                 font=("Consolas", 16, "bold")).pack(pady=(16, 4))
-        tk.Label(win, text="Optional: Bild und Sprechblasentext je Emotion. Mehrere Sprüche "
-                           "mit | trennen, NOVA wählt zufällig. Leere Bilder nutzen das Normal-Bild.",
-                 bg=PANEL, fg=LIGHT, font=("Consolas", 9)).pack(pady=(0, 12))
+                 font=("Consolas", 16, "bold")).pack(pady=(14, 2))
+        tk.Label(win, text="Alles optional. Mehrere Sprüche mit | trennen, NOVA wählt zufällig.",
+                 bg=PANEL, fg=DIM, font=("Consolas", 9)).pack(pady=(0, 8))
         if Image is None:
             tk.Label(win, text="Für eigene Bilder Pillow installieren (pip install pillow).",
-                     bg=PANEL, fg=ACCENT, font=("Consolas", 9, "bold")).pack(pady=(0, 8))
+                     bg=PANEL, fg=ACCENT, font=("Consolas", 9, "bold")).pack(pady=(0, 6))
 
+        buttons = tk.Frame(win, bg=PANEL)             # zuerst unten anheften: nie abgeschnitten
+        buttons.pack(side="bottom", pady=12)
+        bar = tk.Frame(win, bg=PANEL)
+        bar.pack(pady=(0, 8))
         body = tk.Frame(win, bg=PANEL)
-        body.pack(fill="x", padx=18)
-        for col, text in ((0, "Emotion"), (2, "Bilddatei (optional)"), (4, "Text / Texte (optional)")):
-            tk.Label(body, text=text, bg=PANEL, fg=ACCENT,
-                     font=("Consolas", 9, "bold"), anchor="w").grid(row=0, column=col, sticky="w", padx=4)
+        body.pack(fill="both", expand=True, padx=18)
 
         image_vars, text_vars, thumbs = {}, {}, {}
         saved_images = self.s.get("emotion_images", {})
         saved_texts = self.s.get("emotion_texts", {})
+        names = dict(EMOTIONS)
+        pages, tabs = [], []
+
+        def show(index):
+            for n, (page, tab) in enumerate(zip(pages, tabs)):
+                page.pack_forget()
+                tab.config(bg=ACCENT if n == index else PANEL2, fg=PANEL if n == index else LIGHT)
+            pages[index].pack(fill="both", expand=True)
 
         def refresh_thumb(var, label, key):
-            photo = make_thumb(var.get().strip())
+            photo = make_thumb(var.get().strip(), 56)
             thumbs[key] = photo
-            label.config(image=photo if photo else "", text="" if photo else "–", fg=DIM)
+            label.config(image=photo if photo else "", text="" if photo else "–")
 
-        for row, (key, label) in enumerate(EMOTIONS, start=1):
+        def flat_button(parent, text, command):
+            return tk.Button(parent, text=text, command=command, bg=PANEL, fg=LIGHT,
+                             activebackground=EDGE, activeforeground=LIGHT, relief="flat",
+                             font=("Consolas", 9), padx=8)
+
+        def build_card(page, key, hint):
             image_var = tk.StringVar(value=str(saved_images.get(key, "")))
             text_var = tk.StringVar(value=str(saved_texts.get(key, "")))
             image_vars[key], text_vars[key] = image_var, text_var
-            tk.Label(body, text=label, bg=PANEL, fg=LIGHT, font=("Consolas", 10, "bold"),
-                     width=11, anchor="w").grid(row=row, column=0, pady=6, sticky="w", padx=4)
-            thumb_label = tk.Label(body, bg=PANEL2, width=6, height=3, fg=DIM)
-            thumb_label.grid(row=row, column=1, padx=4)
-            refresh_thumb(image_var, thumb_label, key)
-            tk.Entry(body, textvariable=image_var, width=30, bg=PANEL2, fg=LIGHT,
-                     insertbackground=ACCENT, relief="flat").grid(row=row, column=2, padx=4)
-            image_var.trace_add("write", lambda *a, v=image_var, l=thumb_label, k=key:
-                                refresh_thumb(v, l, k))
+            card = tk.Frame(page, bg=PANEL2)
+            card.pack(fill="x", pady=3)
+            box = tk.Frame(card, bg=PANEL, width=64, height=64)
+            box.pack(side="left", padx=8, pady=8)
+            box.pack_propagate(False)                  # Vorschau bleibt immer gleich groß
+            thumb_label = tk.Label(box, bg=PANEL, fg=DIM)
+            thumb_label.pack(expand=True)
+            info = tk.Frame(card, bg=PANEL2)
+            info.pack(side="left", fill="both", expand=True, padx=(0, 10), pady=6)
+            info.columnconfigure(1, weight=1)
+            head = tk.Frame(info, bg=PANEL2)
+            head.grid(row=0, column=0, columnspan=4, sticky="w")
+            tk.Label(head, text=names[key], bg=PANEL2, fg=ACCENT,
+                     font=("Consolas", 11, "bold")).pack(side="left")
+            tk.Label(head, text=hint, bg=PANEL2, fg=DIM,
+                     font=("Consolas", 8)).pack(side="left", padx=10)
 
-            def browse(target=image_var):
+            def field(row, caption, var):
+                tk.Label(info, text=caption, bg=PANEL2, fg=LIGHT, font=("Consolas", 9),
+                         width=7, anchor="w").grid(row=row, column=0, sticky="w")
+                tk.Entry(info, textvariable=var, bg=PANEL, fg=LIGHT, insertbackground=ACCENT,
+                         relief="flat").grid(row=row, column=1, sticky="ew", pady=1)
+
+            def browse():
                 if Image is None:
                     messagebox.showinfo("Pillow erforderlich",
                                         "Installiere Pillow mit: pip install pillow", parent=win)
@@ -3529,13 +3649,27 @@ class Nova:
                 if not validate_image(path):
                     messagebox.showerror("Kein gültiges Bild", path, parent=win)
                     return
-                target.set(path)
+                image_var.set(path)
 
-            tk.Button(body, text="Durchsuchen", command=browse, bg=PANEL2, fg=LIGHT,
-                      activebackground=EDGE, activeforeground=LIGHT,
-                      relief="flat").grid(row=row, column=3, padx=4)
-            tk.Entry(body, textvariable=text_var, width=34, bg=PANEL2, fg=LIGHT,
-                     insertbackground=ACCENT, relief="flat").grid(row=row, column=4, padx=(8, 0))
+            field(1, "Bild", image_var)
+            flat_button(info, "Durchsuchen", browse).grid(row=1, column=2, padx=(6, 0))
+            flat_button(info, "✕", lambda: image_var.set("")).grid(row=1, column=3, padx=(4, 0))
+            if not key.startswith("rpg"):              # RPG-Figur hat keine Sprechblase
+                field(2, "Spruch", text_var)
+            refresh_thumb(image_var, thumb_label, key)
+            image_var.trace_add("write", lambda *a: refresh_thumb(image_var, thumb_label, key))
+
+        for index, (group, entries) in enumerate(EMOTION_GROUPS):
+            page = tk.Frame(body, bg=PANEL)
+            pages.append(page)
+            tab = tk.Button(bar, text=group, command=lambda n=index: show(n), relief="flat",
+                            font=("Consolas", 10, "bold"), padx=12, pady=5,
+                            activebackground=EDGE, activeforeground=LIGHT)
+            tab.pack(side="left", padx=3)
+            tabs.append(tab)
+            for key, hint in entries:
+                build_card(page, key, hint)
+        show(0)
 
         def finish(without_images=False):
             images, texts = {}, {}
@@ -3569,8 +3703,6 @@ class Nova:
             self.save()
             win.destroy()
 
-        buttons = tk.Frame(win, bg=PANEL)
-        buttons.pack(side="bottom", pady=16)
         tk.Button(buttons, text="Speichern und starten" if first_run else "Speichern",
                   command=finish, bg=ACCENT, fg=PANEL, activebackground=LIGHT,
                   activeforeground=PANEL, relief="flat", padx=16, pady=6,
@@ -3612,6 +3744,7 @@ class Nova:
 
     def load_emotion_images(self):
         """Lädt die gewählten Bilder; eine vorhandene sprite.png dient als Normal-Bild."""
+        self.rpg_photos = {}
         self.emotion_sources = {}
         self.art_cache = {}
         self.frame_cache.clear()
@@ -3720,8 +3853,8 @@ class Nova:
         win.attributes("-topmost", True)
         win.resizable(False, False)
         win.configure(bg=PANEL)
-        win.geometry(f"320x170+{max(0, (win.winfo_screenwidth() - 320) // 2)}"
-                     f"+{max(0, (win.winfo_screenheight() - 170) // 2)}")
+        win.geometry(f"320x280+{max(0, (win.winfo_screenwidth() - 320) // 2)}"
+                     f"+{max(0, (win.winfo_screenheight() - 280) // 2)}")
         tk.Label(win, text="🐞 Debug", bg=PANEL, fg=ACCENT,
                  font=("Consolas", 15, "bold")).pack(pady=(12, 8))
 
@@ -3734,6 +3867,19 @@ class Nova:
             set_stats(0)
             self.say("Debug: alles auf 0.", 3, speak=False)
 
+        def delete_shinys():
+            count = len(self.s.get("shiny", ()))
+            if not count:
+                self.say("Debug: keine Shinys vorhanden.", 3, speak=False)
+                return
+            if not messagebox.askyesno(
+                    "Shinys löschen",
+                    f"Wirklich alle Shinys ({count}) löschen? Die normalen Teile bleiben erhalten.",
+                    parent=win):
+                return
+            self.delete_all_shinys()
+            self.say(f"Debug: {count} Shiny(s) gelöscht.", 3, speak=False)
+
         def close(*_):
             self.dbg_window = None
             try:
@@ -3741,7 +3887,10 @@ class Nova:
             except tk.TclError:
                 pass
 
-        for label, fn in (("Alles auf 0", zero),):
+        for label, fn in (("Alles auf 0", zero),
+                          ("🗑️ Shinys löschen", delete_shinys),
+                          ("✨ Glücksmoment 777", lambda: self.lucky_moment(777)),
+                          ("✨ Glücksmoment 7777", lambda: self.lucky_moment(7777))):
             tk.Button(win, text=label, command=fn, bg=PANEL2, fg=LIGHT, activebackground=ACCENT,
                       activeforeground=PANEL, relief="flat", font=("Consolas", 10, "bold"),
                       pady=5).pack(fill="x", padx=28, pady=3)
@@ -4200,17 +4349,34 @@ class Nova:
             self.say(f"Dafür fehlen {price - int(self.s['points'])} Punkte.", 4, speak=False)
             return
         self.s["points"] -= price
+        b = getattr(self, "_buy_batch", None)
+        if b is None:
+            b = self._buy_batch = {"n": {}, "lvl0": self.level, "after": None}
+        b["n"][name] = b["n"].get(name, 0) + 1
         if stat == "xp":
-            old = self.level
             self.s["xp"] += amt
-            extra = f" Level {self.level}!" if self.level > old else ""
         else:
             for k in (("food", "fun", "energy") if stat == "all" else (stat,)):
                 self.s[k] = clamp(self.s[k] + amt)
-            extra = ""
         self.set_emotion_override("happy", 3)
-        self.say(f"{name}! Danke.{extra}", 4)
         self.quest_event("buy")
+        # Mehrfachkäufe werden gesammelt und nur EINMAL gesagt (statt jedes Mal einzeln in der Sprachschlange)
+        names = ", ".join(f"{n} ×{c}" if c > 1 else n for n, c in b["n"].items())
+        extra = f" Level {self.level}!" if self.level > b["lvl0"] else ""
+        self.say(f"{names}! Danke.{extra}", 4, speak=False)
+        if b["after"]:
+            try:
+                self.root.after_cancel(b["after"])
+            except (tk.TclError, ValueError):
+                pass
+
+        def speak_once():
+            batch, self._buy_batch = self._buy_batch, None
+            if batch is None or self.quitting:
+                return
+            self.say(f"{names}! Danke.{extra}", 4)
+
+        b["after"] = self.root.after(1200, speak_once)
 
     # ================= Radialmenü =================
     def radial_page(self, page):
@@ -4240,9 +4406,9 @@ class Nova:
                  "on": bool(self.s.get("notes"))},
             ] + ([{"label": "Speicher", "icon": "🗄️", "action": self.open_stash,
                    "on": bool(stash_top), "orbit": stash_top},
-                  {"label": "Screen-\nshot", "icon": "📸", "action": self.stash_screenshot},
-                  {"label": "Screenshot:\nmit NOVA", "icon": "🐾", "action": self.toggle_screenshot_nova,
-                   "on": self.s.get("screenshot_nova", True)}]
+                  {"label": "Screen-\nshot", "icon": "📸", "action": self.stash_screenshot,
+                   "orbit": [{"name": "mit NOVA" if self.s.get("screenshot_nova", True) else "ohne NOVA",
+                              "action": self.toggle_screenshot_nova}]}]
                  if self.store_mode else []) + [
                 {"label": "Zurück", "icon": "↩️", "action": go("main")},
             ]
@@ -4310,6 +4476,8 @@ class Nova:
                 {"label": "Laden", "icon": "🛍️", "action": go("shop_store")},
                 {"label": "Anordnen\nVerschieben", "icon": "✋", "action": self.start_acc_edit},
                 {"label": "Zurück", "icon": "↩️", "action": go("main")},
+                {"label": "Alle\nItems", "icon": "🛒", "action": self.open_all_shop,
+                 "bottom": True},
             ]
         if page == "shop_store":
             items = [{"label": label, "icon": icon, "action": go(pg)}
@@ -4329,6 +4497,7 @@ class Nova:
                 text = ('Ablegen' if worn else 'Anlegen') if owned else "🔒 Nur Kiste" if pull else f"{price} Pkt"
                 items.append({"label": f"{SHOP_SHORT[key]}\n{text}\n{RARITIES[rar_index(key)][1]}",
                               "col": RARITIES[rar_index(key)][2], "icon": SHOP_ICONS[key],
+                              "key": key,
                               "action": lambda k=key: self.buy_or_toggle(k),
                               "on": worn if owned else None,
                               "dim": pull or ((not owned) and self.s["points"] < price)})
@@ -4478,6 +4647,15 @@ class Nova:
                          "Kopieren) und ein Screenshot-Knopf."},
                 {"label": "Speicher\nöffnen", "icon": "📂", "action": self.open_stash,
                  "desc": "Öffnet den Ordner nova_speicher im Explorer."},
+                {"label": "Screenshot:\nmit NOVA", "icon": "🐾", "action": self.toggle_screenshot_nova,
+                 "on": self.s.get("screenshot_nova", True),
+                 "desc": "Bestimmt, ob NOVA auf Screenshots vom Screenshot-Knopf (Werkzeuge) zu sehen ist. "
+                         "Aus: Sie versteckt sich kurz. Der kleine Punkt am Knopf zeigt den Zustand "
+                         "und schaltet ihn auch um."},
+                {"label": "Im Task-\nmanager", "icon": "🪟", "action": self.toggle_taskbar,
+                 "on": self.s.get("taskbar_show", True),
+                 "desc": "Wenn an, steht NOVA im Taskmanager unter Apps (Fenstername NOVA, der "
+                         "Programmname bleibt Python), aber ohne Knopf in der Taskleiste."},
                 {"label": "Lebensmodus", "icon": "🧬", "action": self.toggle_living_mode,
                  "on": self.living_mode},
                 {"label": "Cursor-\nspiele", "icon": "🖱️", "action": self.toggle_cursor_play,
@@ -4565,19 +4743,35 @@ class Nova:
                 text = f'{e.get("icon", "")}  {e["label"].replace(chr(10), " ")}'
                 state = "disabled" if e.get("dim") else "normal"
                 desc = e.get("desc")
+                row = tk.Frame(body, bg=PANEL)
+                row.pack(fill="x", padx=14, pady=2)
+                if desc:                      # kleines (i): klappt die Beschreibung auf und zu
+                    info_box = tk.Frame(body, bg=PANEL2)
+                    tk.Frame(info_box, bg=ACCENT, width=3).pack(side="left", fill="y")
+                    tk.Label(info_box, text=desc, bg=PANEL2, fg=LIGHT, font=("Consolas", 8),
+                             wraplength=370, justify="left", anchor="w").pack(
+                        side="left", fill="x", padx=8, pady=5)
+                    info_btn = tk.Button(row, text="ⓘ", relief="flat", bd=0, padx=6,
+                                         bg=PANEL, fg=DIM, activebackground=PANEL,
+                                         activeforeground=ACCENT, cursor="hand2",
+                                         font=("Consolas", 11))
+                    info_btn.pack(side="right", padx=(4, 0))
 
-                def add_desc(d=desc):
-                    if d:
-                        tk.Label(body, text=d, bg=PANEL, fg=LIGHT, font=("Consolas", 9),
-                                 wraplength=410, justify="left", anchor="w").pack(
-                            fill="x", padx=(40, 14), pady=(0, 4))
+                    def toggle_info(box=info_box, btn=info_btn, r=row):
+                        if box.winfo_ismapped():
+                            box.pack_forget()
+                            btn.config(fg=DIM)
+                        else:
+                            box.pack(fill="x", padx=(40, 18), pady=(0, 4), after=r)
+                            btn.config(fg=ACCENT)
+
+                    info_btn.config(command=toggle_info)
 
                 if e.get("on") is None:
-                    tk.Button(body, text=text, command=e["action"], anchor="w", padx=10,
+                    tk.Button(row, text=text, command=e["action"], anchor="w", padx=10,
                               bg=PANEL2, fg=LIGHT, activebackground=EDGE, relief="flat",
                               activeforeground=LIGHT, state=state,
-                              font=("Consolas", 10)).pack(fill="x", padx=14, pady=2)
-                    add_desc()
+                              font=("Consolas", 10)).pack(side="left", fill="x", expand=True)
                     continue
                 var = tk.BooleanVar(value=bool(e["on"]))
 
@@ -4588,11 +4782,10 @@ class Nova:
                     except (IndexError, tk.TclError):
                         pass
 
-                tk.Checkbutton(body, text=text, variable=var, command=cmd, anchor="w",
+                tk.Checkbutton(row, text=text, variable=var, command=cmd, anchor="w",
                                bg=PANEL, fg=LIGHT, selectcolor=PANEL2, state=state,
                                activebackground=PANEL, activeforeground=LIGHT,
-                               font=("Consolas", 11)).pack(fill="x", padx=14, pady=2)
-                add_desc()
+                               font=("Consolas", 11)).pack(side="left", fill="x", expand=True)
 
         for label, page in self.ALL_SETTINGS_TABS:
             tabs[page] = tk.Button(bar, text=label, command=lambda p=page: show(p),
@@ -4616,6 +4809,410 @@ class Nova:
                   pady=5, font=("Consolas", 10, "bold")).pack(side="left", padx=6)
         win.protocol("WM_DELETE_WINDOW", close)
         show("set_behavior")
+
+    def open_all_shop(self):
+        self.close_radial_menu()
+        self.root.after_idle(self.all_shop_window)
+
+    @staticmethod
+    def _mix_hex(a, b, f):
+        """Mischfarbe aus zwei #rrggbb-Farben (f=0 -> a, f=1 -> b)."""
+        ca = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
+        cb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+        return "#%02x%02x%02x" % tuple(round(x + (y - x) * f) for x, y in zip(ca, cb))
+
+    @staticmethod
+    def _hue_hex(h, sat=0.85, val=1.0):
+        import colorsys
+        r, g, b = colorsys.hsv_to_rgb(h % 1.0, sat, val)
+        return "#%02x%02x%02x" % (int(r * 255), int(g * 255), int(b * 255))
+
+    def shop_thumb(self, key, size=44):
+        """Vorschaubild eines Accessoires (eigenes PNG oder Zeichnung); None -> Emoji als Ersatz."""
+        cache = self.__dict__.setdefault("_shop_thumbs", {})
+        shiny = self.shiny_on(key)
+        ck = (key, size, shiny)
+        if ck in cache:
+            return cache[ck]
+        ph = None
+        if Image is not None and ImageTk is not None and ImageDraw is not None:
+            try:
+                im = None
+                info = SHOP_IMG.get(key)
+                shapes = SHOP_DRAW.get(key) or SHOP_PREVIEW.get(key)
+                if info:
+                    im = Image.open(io.BytesIO(info[0])).convert("RGBA")
+                    im.thumbnail((size, size), Image.LANCZOS)
+                elif shapes:
+                    k = 4                                   # Supersampling gegen Treppen
+                    xs, ys = [], []
+                    for sh in shapes:
+                        co = sh[1][:4] if sh[0] == "a" else sh[1]     # Bogen: nur Rahmen, nicht die Winkel
+                        xs += co[0::2]
+                        ys += co[1::2]
+                    pad = 4
+                    x0, x1, y0, y1 = min(xs) - pad, max(xs) + pad, min(ys) - pad, max(ys) + pad
+                    sc = size * k / max(x1 - x0, y1 - y0)
+                    big = Image.new("RGBA", (int((x1 - x0) * sc) + 1, int((y1 - y0) * sc) + 1), (0, 0, 0, 0))
+                    d = ImageDraw.Draw(big)
+                    tf = lambda co: [((v - x0) if i % 2 == 0 else (v - y0)) * sc for i, v in enumerate(co)]
+                    for kind, co, fill, line, wd in shapes:
+                        pts, w = tf(co[:4] if kind == "a" else co), max(2, int(wd * sc))
+                        if kind == "l":
+                            d.line(pts, fill=line, width=w, joint="curve")
+                        elif kind == "a":
+                            d.arc(pts[:4], -(co[4] + co[5]), -co[4], fill=line, width=w)
+                        elif kind == "o":
+                            d.ellipse(pts, fill=fill or None, outline=line or None, width=w)
+                        elif kind == "r":
+                            d.rectangle(pts, fill=fill or None, outline=line or None, width=w)
+                        else:
+                            if fill:
+                                d.polygon(pts, fill=fill)
+                            if line:
+                                d.line(pts + pts[:2], fill=line, width=w, joint="curve")
+                    im = big.resize((max(1, big.width // k), max(1, big.height // k)), Image.LANCZOS)
+                if im is not None:
+                    if shiny:
+                        im = rainbow_image(im)
+                    ph = ImageTk.PhotoImage(im)
+            except (OSError, ValueError, TypeError):
+                ph = None
+        cache[ck] = ph
+        return ph
+
+    def all_shop_window(self):
+        """Ein Fenster mit dem ganzen Shop (Reiter = Kategorien + Items, gleiche Käufe wie im Menü).
+        Unten links zeigt das Telefon-Bild NOVAs und reagiert auf Einkäufe (Telefon -> Telefon sprechend)."""
+        old = getattr(self, "all_shop_win", None)
+        if old is not None:
+            try:
+                old.lift()
+                return
+            except tk.TclError:
+                pass
+        load_shop_images()
+        self.__dict__.pop("_shop_thumbs", None)      # PNGs könnten sich geändert haben
+        win = NovaToplevel(self.root)
+        self.all_shop_win = win
+        win.title("NOVA – Shop")
+        win.attributes("-topmost", True)
+        win.resizable(False, False)
+        win.configure(bg=PANEL)
+        WIN_W = 560
+        win.geometry(f"+{max(0, (win.winfo_screenwidth() - WIN_W) // 2)}+40")
+
+        # ---- Kopf: Titel + Punkte-Plakette ----
+        head = tk.Frame(win, bg=PANEL)
+        head.pack(fill="x", padx=16, pady=(14, 4))
+        tk.Label(head, text="🛒  SHOP", bg=PANEL, fg=ACCENT,
+                 font=("Consolas", 18, "bold")).pack(side="left")
+        pts = tk.Label(head, bg=ACCENT, fg=PANEL, padx=12, pady=3, font=("Consolas", 12, "bold"))
+        pts.pack(side="right")
+        tk.Frame(win, bg=EDGE, height=2).pack(fill="x", padx=16, pady=(4, 8))
+
+        bar = tk.Frame(win, bg=PANEL)
+        bar.pack(fill="x", padx=14)
+        holder = tk.Frame(win, bg=PANEL, width=WIN_W, height=380)
+        holder.pack(fill="x", padx=6, pady=8)
+        holder.pack_propagate(False)
+        cv = tk.Canvas(holder, bg=PANEL, highlightthickness=0)
+        # eigener schmaler Rollbalken im NOVA-Look (der Windows-Balken ist weiß und lässt sich nicht einfärben)
+        sb = tk.Canvas(holder, width=10, bg=PANEL, highlightthickness=0, cursor="hand2")
+        thumb = {"f": 0.0, "l": 1.0}
+
+        def on_scroll(first, last):
+            thumb["f"], thumb["l"] = float(first), float(last)
+            sb.delete("all")
+            if thumb["f"] <= 0.0 and thumb["l"] >= 1.0:
+                return
+            h = max(1, sb.winfo_height())
+            sb.create_rectangle(3, 0, 7, h, fill=PANEL2, outline="")
+            sb.create_rectangle(2, thumb["f"] * h, 8, max(thumb["f"] * h + 24, thumb["l"] * h),
+                                fill=ACCENT, outline="")
+
+        def drag(e):
+            h = max(1, sb.winfo_height())
+            cv.yview_moveto(max(0.0, e.y / h - (thumb["l"] - thumb["f"]) / 2))
+
+        cv.configure(yscrollcommand=on_scroll)
+        sb.bind("<Configure>", lambda e: on_scroll(thumb["f"], thumb["l"]))
+        sb.bind("<Button-1>", drag)
+        sb.bind("<B1-Motion>", drag)
+        sb.pack(side="right", fill="y", padx=(0, 4))
+        cv.pack(side="left", fill="both", expand=True)
+        body = tk.Frame(cv, bg=PANEL)
+        body_id = cv.create_window((0, 0), window=body, anchor="nw")
+        cv.bind("<Configure>", lambda e: cv.itemconfigure(body_id, width=e.width))   # Karten füllen die ganze Breite
+        body.bind("<Configure>", lambda e: cv.configure(scrollregion=cv.bbox("all")))
+        wheel = lambda ev: cv.yview_scroll(-1 if ev.delta > 0 else 1, "units")
+        cv.bind("<MouseWheel>", wheel)
+        body.bind("<MouseWheel>", wheel)
+        tabs = {}
+
+        # ---- Fuß: Telefon-Bild links, Knöpfe rechts ----
+        foot_sep = tk.Frame(win, bg=EDGE, height=2)
+        foot_sep.pack(fill="x", padx=16)
+        foot = tk.Frame(win, bg=PANEL)
+        foot.pack(fill="x", padx=16, pady=(8, 12))
+        PH = 88
+        phone_box = tk.Frame(foot, bg=PANEL2, highlightthickness=2, highlightbackground=EDGE,
+                             highlightcolor=ACCENT)
+        phone_box.pack(side="left")
+        phone_lbl = tk.Label(phone_box, bg=PANEL2, fg=ACCENT, font=("Consolas", 34))
+        phone_lbl.pack()
+        phone_say = tk.Label(foot, text="Na, was darf's sein?", bg=PANEL, fg=LIGHT, justify="left",
+                             anchor="w", wraplength=170, width=24, height=4,
+                             font=("Consolas", 9, "italic"))     # feste Größe: lange Sprüche dehnen den Shop nicht
+        phone_say.pack(side="left", padx=10)
+        photos = {}
+
+        def phone_pic(talk):
+            """Telefon-Bild (bzw. 'sprechend') als Foto; Reihenfolge der Ersatzbilder wie im Telefonmodus."""
+            order = ("phone_talk", "happy", "phone", "neutral") if talk else ("phone", "neutral")
+            for k in order:
+                src = getattr(self, "emotion_sources", {}).get(k)
+                if src is None or Image is None or ImageOps is None or ImageTk is None:
+                    continue
+                if k not in photos:
+                    img = ImageOps.fit(src, (PH, PH), method=Image.LANCZOS, centering=(0.5, 0.5))
+                    bg = Image.new("RGBA", img.size, (26, 11, 13, 255))
+                    bg.alpha_composite(img)
+                    photos[k] = ImageTk.PhotoImage(bg)
+                return photos[k]
+            return None
+
+        def set_phone(talk, text=None):
+            if self.all_shop_win is not win:
+                return
+            ph = phone_pic(talk)
+            if ph is not None:
+                phone_lbl.config(image=ph, text="", width=PH, height=PH)
+            else:
+                phone_lbl.config(image="", text="📱", width=3, height=1)
+            if text is not None:
+                phone_say.config(text=text)
+
+        react = {"id": None}
+
+        def phone_react(text):
+            """Kauf: kurz das sprechende Bild, dann zurück zum normalen Telefon-Bild."""
+            if react["id"]:
+                try:
+                    win.after_cancel(react["id"])
+                except (tk.TclError, ValueError):
+                    pass
+            set_phone(True, text)
+            react["id"] = win.after(2400, lambda: set_phone(False, "Noch was gefällig?"))
+
+        def tab_list():
+            return [(f"{ic} {lb}", pg) for pg, lb, ic, _ in SHOP_CATS] + [("🍙 Items", "shop_items")]
+
+        def act(fn, page):
+            before = (self.s["points"], len(self.s["owned"]))
+            try:
+                fn()
+            finally:
+                if self.all_shop_win is win:
+                    if self.s["points"] < before[0] or len(self.s["owned"]) > before[1]:
+                        phone_react(random.choice(("Danke für den Einkauf!", "Gute Wahl!",
+                                                   "Steht mir, oder?", "Kaching! 💸")))
+                    win.after(50, lambda: show(page, keep_scroll=True))
+
+        cur = {"page": None}
+        fx = []                                   # Karten mit Seltenheits-Effekt
+        clock = {"t": 0}
+
+        def fx_tick():
+            """Episch: ruhiges Pulsieren · Legendär: schneller + Funkeln · Mythisch: Regenbogen-Rand, Namen und Streifen."""
+            if self.all_shop_win is not win:
+                return
+            clock["t"] += 1
+            t = clock["t"]
+            for it in list(fx):
+                try:
+                    if it.get("shiny"):                     # Shiny-Knopf: Regenbogen-Rand läuft durch
+                        hue = t * 0.02 + it["n"] * 0.11
+                        c = self._hue_hex(hue)
+                        it["frame"].config(highlightbackground=c, highlightcolor=c)
+                        if it["on"]:
+                            it["lbl"].config(fg=self._hue_hex(hue + 0.3, 0.55))
+                        continue
+                    ri, col, n = it["ri"], it["col"], it["n"]
+                    if ri == 3:
+                        f = (math.sin(t * 0.12 + n) + 1) / 2
+                        c = self._mix_hex(self._mix_hex(col, PANEL2, 0.6), col, f)
+                        it["row"].config(highlightbackground=c, highlightcolor=c)
+                    elif ri == 4:
+                        f = (math.sin(t * 0.25 + n) + 1) / 2
+                        c = self._mix_hex(col, "#ffffff", 0.75 * f)
+                        it["row"].config(highlightbackground=c, highlightcolor=c)
+                        it["stripe"].config(bg=c)
+                        it["nm"].config(fg=self._mix_hex(LIGHT, col, 0.5 * f))
+                        if it["rl"] is not None:
+                            star = "✦" if (t // 6 + n) % 2 else "✧"
+                            it["rl"].config(text=f"{star} {it['rar']} {star}", fg=c)
+                    else:
+                        hue = t * 0.018 + n * 0.13
+                        c = self._hue_hex(hue)
+                        c2 = self._hue_hex(hue + 0.5)
+                        it["row"].config(highlightbackground=c, highlightcolor=c)
+                        it["stripe"].config(bg=c2)
+                        flash = 1.0 if (t + n * 7) % 40 < 3 else 0.0          # kurzer weißer Glanzblitz
+                        it["nm"].config(fg=self._mix_hex(self._hue_hex(hue + 0.25, 0.55), "#ffffff", flash))
+                        if it["rl"] is not None:
+                            star = "✦" if (t // 4 + n) % 2 else "✧"
+                            it["rl"].config(text=f"{star} {it['rar'].upper()} {star}", fg=c)
+                except tk.TclError:
+                    fx.remove(it)
+            win.after(60, fx_tick)
+
+        def show(page, keep_scroll=False):
+            cur["page"] = page
+            y0 = cv.yview()[0] if keep_scroll else 0
+            for w in body.winfo_children():
+                w.destroy()
+            pts.config(text=f"⭐ {int(self.s['points'])} Pkt")
+            fx.clear()
+            for key, b in tabs.items():
+                b.config(bg=ACCENT if key == page else PANEL2,
+                         fg=PANEL if key == page else LIGHT)
+            for e in self.radial_page(page)[1]:
+                if e["label"] == "Zurück":
+                    continue
+                parts = e["label"].split("\n")
+                name = SHOP[e["key"]][0] if e.get("key") in SHOP else parts[0]   # voller Name (im Radialmenü gekürzt)
+                status = parts[1] if len(parts) > 1 else ""
+                rar = parts[2] if len(parts) > 2 else ""
+                dim = bool(e.get("dim"))
+                on = e.get("on")
+                col = e.get("col") or ACCENT
+                ri = rar_index(e["key"]) if e.get("key") in SHOP else 0
+                th = (0, 0, 0, 2, 2, 3)[ri]                  # leuchtender Rand ab Episch
+                row = tk.Frame(body, bg="#1f0a0c" if ri == 5 else PANEL2, highlightthickness=th,
+                               highlightbackground=col, highlightcolor=col)
+                row.pack(fill="x", padx=12, pady=3 + (2 if ri >= 4 else 0))
+                stripe = tk.Frame(row, bg=DIM if dim and ri < 3 else col, width=(5, 5, 5, 6, 8, 10)[ri])
+                stripe.pack(side="left", fill="y")
+                fg = DIM if dim else LIGHT
+                kids = [row, stripe]
+                thumb = self.shop_thumb(e["key"]) if e.get("key") else None
+                if thumb is not None:
+                    icon = tk.Label(row, image=thumb, bg=PANEL2, width=52, height=48)
+                    icon.image = thumb
+                else:
+                    icon = tk.Label(row, text=e.get("icon", ""), bg=PANEL2, fg=fg, width=3,
+                                    font=("Segoe UI Emoji", 16))
+                icon.pack(side="left", padx=(6, 0), pady=6)
+                nm = tk.Label(row, text=name, bg=PANEL2, fg=fg, anchor="w",
+                              font=("Consolas", 11, "bold"))
+                nm.pack(side="left", padx=(4, 0))
+                kids += [icon, nm]
+                if rar:
+                    rl = tk.Label(row, text=rar, bg=PANEL2, fg=DIM if dim else col,
+                                  font=("Consolas", 8))
+                    rl.pack(side="left", padx=8)
+                    kids.append(rl)
+                if on is not None:            # Schalter: an = gefüllte Plakette, aus = Rahmen
+                    pill = tk.Label(row, text="● AN" if on else "○ AUS", width=7, pady=2,
+                                    bg=ACCENT if on else PANEL2, fg=PANEL if on else DIM,
+                                    font=("Consolas", 9, "bold"))
+                elif status:
+                    pill = tk.Label(row, text=status, padx=8, pady=2, bg=EDGE if not dim else PANEL2,
+                                    fg=LIGHT if not dim else DIM, font=("Consolas", 9, "bold"))
+                else:
+                    pill = None
+                if pill is not None:
+                    pill.pack(side="right", padx=10)
+                    kids.append(pill)
+                if ri >= 3:                       # Seltenheits-Effekte (laufen in fx_tick)
+                    fx.append({"row": row, "stripe": stripe, "nm": nm, "rl": rl if rar else None,
+                               "ri": ri, "col": col, "n": len(fx), "rar": rar})
+                if on:
+                    row.config(bg="#2a1013")
+                    for w in (icon, nm) + ((rl,) if rar else ()):
+                        w.config(bg="#2a1013")
+                skey = e.get("key")
+                if skey and on is not None and skey in self.s.get("shiny", ()):
+                    son = skey in self.s.get("shiny_on", ())
+                    sbg = "#2a1013" if on else PANEL2
+                    sb = tk.Frame(row, bg=sbg, highlightthickness=2, highlightbackground="#ff4fd8",
+                                  highlightcolor="#ff4fd8", cursor="hand2")
+                    sl = tk.Label(sb, text="✨ SHINY" if son else "✧ SHINY", width=9, pady=2, bg=sbg,
+                                  fg=LIGHT if son else DIM, font=("Consolas", 9, "bold"), cursor="hand2")
+                    sl.pack()
+                    sb.pack(side="right", padx=(0, 0))
+                    scmd = lambda ev=None, k=skey, p=page: act(lambda: self.toggle_shiny(k), p)
+                    for w in (sb, sl):
+                        w.bind("<Button-1>", scmd)
+                        w.bind("<MouseWheel>", wheel)
+                    fx.append({"shiny": True, "frame": sb, "lbl": sl, "on": son, "n": len(fx)})
+                for w in kids:
+                    w.bind("<MouseWheel>", wheel)
+                if dim and on is None:
+                    continue                  # nicht kaufbar: keine Reaktion auf Klick
+                cmd = lambda ev=None, a=e["action"], p=page: act(a, p)
+                for w in kids:
+                    w.configure(cursor="hand2")
+                    w.bind("<Button-1>", cmd)
+                hover = [w for w in kids if w is not stripe and w is not pill]
+                base = "#2a1013" if on else PANEL2
+                row.bind("<Enter>", lambda ev, h=hover: [w.config(bg=EDGE) for w in h])
+                row.bind("<Leave>", lambda ev, h=hover, b=base: [w.config(bg=b) for w in h])
+            body.update_idletasks()
+            cv.yview_moveto(y0)
+
+        for label, page in tab_list():
+            tabs[page] = tk.Button(bar, text=label, command=lambda p=page: show(p),
+                                   relief="flat", padx=8, pady=4, font=("Consolas", 9, "bold"))
+            tabs[page].pack(side="left", padx=2)
+
+        def sync(full=True, text=None):
+            """Von außen (z. B. Kisten) aufgerufen: Punkte aktualisieren, optional Liste neu und Telefon-Spruch."""
+            if self.all_shop_win is not win:
+                return
+            try:
+                if full and cur["page"]:
+                    show(cur["page"], keep_scroll=True)
+                else:
+                    pts.config(text=f"⭐ {int(self.s['points'])} Pkt")
+                if text:
+                    phone_react(text)
+            except tk.TclError:
+                pass
+
+        self.all_shop_sync = sync
+
+        def close(*_):
+            self.all_shop_win = None
+            self.all_shop_sync = None
+            self.acc_slot = None
+            self.acc_ui = None                        # Feld im Shop geht mit dem Fenster unter
+            try:
+                win.destroy()
+            except tk.TclError:
+                pass
+            if getattr(self, "acc_edit", False):      # Anordnen läuft weiter -> Feld als eigenes Fensterchen
+                self.acc_edit_ui_show()
+
+        slot = tk.Frame(win, bg=PANEL, height=1)      # hier erscheint das Anordnen-Feld (Speichern/Rückgängig)
+        slot.pack(fill="x", before=foot_sep)
+        self.acc_slot = slot
+        if getattr(self, "acc_edit", False):
+            self.acc_edit_ui_show()
+        btns = tk.Frame(foot, bg=PANEL)
+        btns.pack(side="right")
+        for text, fn in (("📦 Kisten", self.open_case_window), ("✋ Anordnen", self.start_acc_edit)):
+            tk.Button(btns, text=text, command=fn, bg=PANEL2, fg=LIGHT, activebackground=EDGE,
+                      activeforeground=LIGHT, relief="flat", padx=10, pady=5,
+                      font=("Consolas", 9)).pack(side="left", padx=3)
+        tk.Button(btns, text="Fertig", command=close, bg=ACCENT, fg=PANEL,
+                  activebackground=LIGHT, activeforeground=PANEL, relief="flat", padx=14,
+                  pady=5, font=("Consolas", 9, "bold")).pack(side="left", padx=3)
+        win.protocol("WM_DELETE_WINDOW", close)
+        set_phone(False)
+        show(tab_list()[0][1])
+        fx_tick()
 
     def close_radial_menu(self):
         if self.radial_animation_id:
@@ -4714,7 +5311,7 @@ class Nova:
             item.setdefault("icon", "•")
         self.radial_items = items
         self.radial_sats = [{"parent": it, "name": site["name"], "url": site.get("url"),
-                             "copy": site.get("copy"), "i": i,
+                             "copy": site.get("copy"), "action": site.get("action"), "i": i,
                              "n": len(it["orbit"]), "hover": False, "x": 0, "y": 0, "r": 0}
                             for it in items for i, site in enumerate(it.get("orbit") or [])]
         self.radial_phase, self.radial_phase_t = 0.0, time.monotonic()
@@ -4889,9 +5486,11 @@ class Nova:
                 return
         for sat in getattr(self, "radial_sats", []):
             if sat["hover"]:
-                url, cp = sat["url"], sat.get("copy")
+                url, cp, act = sat["url"], sat.get("copy"), sat.get("action")
                 self.close_radial_menu()
-                if cp:
+                if act:
+                    act()
+                elif cp:
                     self.copy_stash_item(cp)
                 else:
                     self.open_site(url)
@@ -7117,6 +7716,28 @@ class Nova:
         self.idle_status = f"{SCENE_MONSTERS.get(kind, 'Monster')} gehackt: +{fmt_num(amount)} Bits"
         return amount
 
+    def idle_touch(self, _e=None):
+        self.idle_touched = time.monotonic()
+
+    def idle_loot_tick(self):
+        """Seltene Funde, nur solange man wirklich in der Farm spielt."""
+        now = time.monotonic()
+        if now - getattr(self, "idle_loot_t", 0.0) < 1.0:
+            return
+        self.idle_loot_t = now
+        if now - getattr(self, "idle_touched", -1e9) > FARM_ACTIVE_SECS:
+            return
+        try:
+            if self.idle_window.focus_displayof() is None:
+                return
+        except (tk.TclError, KeyError):
+            return
+        if random.random() < FARM_LOOT_CHANCE:
+            msg = self.game_loot()
+            self.idle_status = msg
+            if self.idle_scene is not None:
+                self.idle_scene.popup(msg, "#ff4fd8")
+
     def idle_anim_tick(self):
         """Schneller Animations-Takt der Szene (unabhängig vom 250-ms-Refresh der Zahlen)."""
         win, scene = self.idle_window, self.idle_scene
@@ -7129,6 +7750,7 @@ class Nova:
                 scene.owned = st["gens"]
                 scene.total = st["total"]
                 scene.tick()
+                self.idle_loot_tick()
             else:
                 delay = 400
                 scene.last = time.time()
@@ -7205,6 +7827,8 @@ class Nova:
         self.idle_scene = IdleScene(scene_canvas, self.idle_monster_kill,
                                     lambda kind: self.idle_sfx(kind, 0.05))
         self.idle_anim_id = win.after(50, self.idle_anim_tick)
+        for ev in ("<Button-1>", "<KeyPress>"):
+            win.bind(ev, self.idle_touch, add="+")
 
         body = tk.Frame(win, bg=PANEL)
         body.pack(fill="both", expand=True, padx=12)
@@ -7495,7 +8119,10 @@ class Nova:
                 "mons": [], "drops": [], "shots": [], "bombs": [], "fx": [], "npcs": [], "chests": [],
                 "shop": [], "decor": [], "solids": [], "room": None, "dirty": True, "trans": None,
                 "fade": None, "dlg": None, "over": 0.0, "toast": ("", 0.0), "hint": 0.0,
-                "t": time.time(), "n": 0, "hud_sig": None, "sfx": {"until": 0.0, "pri": 0, "kind": {}}}
+                "t": time.time(), "n": 0, "hud_sig": None, "sfx": {"until": 0.0, "pri": 0, "kind": {}},
+                "dash_until": 0.0, "dash_iv": 0.0, "dash_cd": 0.0, "dash_dir": (0.0, 1.0),
+                "pause": False, "idle_drawn": False,
+                "combo": 0, "combo_t": -9.0, "combo_win": 3.0, "dash_cdlen": 0.8, "dash_atk": False}
 
     # ---------- Räume aufbauen ----------
     def rpg_rebuild_solids(self):
@@ -7567,6 +8194,31 @@ class Nova:
                 dun["cleared"].add(pos)
                 self.rpg_room_rewards()
             self.rpg_rebuild_solids()
+        self.rpg_place_loot()
+
+    def rpg_place_loot(self):
+        """Selten steht in einem Außen- oder Verliesraum eine Cosmetic-Kiste."""
+        g, T = self.rpg_g, RPG_T
+        now = time.monotonic()
+        if (g["area"] == "in" or now < getattr(self, "rpg_loot_next", 0.0)
+                or random.random() >= RPG_LOOT_CHANCE):
+            return
+        t = g["room"]["tiles"]
+        taken = [(o["x"], o["y"]) for k in ("npcs", "chests") for o in g[k]]
+        taken.append((g["x"], g["y"]))
+        spots = []
+        for r in range(2, RPG_ROWS - 2):
+            for c in range(2, RPG_COLS - 2):
+                x, y = (c + 0.5) * T, (r + 0.5) * T
+                if (all(t[r + dr][c + dc] == "." for dr in (-1, 0, 1) for dc in (-1, 0, 1))
+                        and not (4 <= c <= 9 and r <= 3)                   # Platz für Schlüsseltruhe/Ausgang
+                        and all(math.hypot(x - a, y - b) > 2.5 * T for a, b in taken)):
+                    spots.append((x, y))
+        if spots:
+            x, y = random.choice(spots)
+            g["chests"].append({"x": x, "y": y, "open": False, "item": "loot"})
+            self.rpg_loot_next = now + RPG_LOOT_COOLDOWN
+            self.rpg_rebuild_solids()
 
     def rpg_room_rewards(self):
         """Truhen (Schlüssel/EMP-Bomben) und der Ausgang nach dem Boss erscheinen in geräumten Räumen."""
@@ -7575,7 +8227,8 @@ class Nova:
         if dun is None:
             return
         for tag, item in (("keyroom", "key"), ("bombroom", dun["bonus"])):
-            if dun[tag] == pos and (item, pos) not in dun["opened"] and not g["chests"]:
+            if (dun[tag] == pos and (item, pos) not in dun["opened"]
+                    and all(c["item"] == "loot" for c in g["chests"])):
                 g["chests"].append({"x": 7 * T, "y": 2.5 * T, "open": False, "item": item,
                                     "amount": 1 if item == "key" else 4, "id": (item, pos)})
         if pos == dun["boss"] and dun["boss_done"]:
@@ -7776,7 +8429,9 @@ class Nova:
             return
         ch["open"] = True
         self.rpg_sfx("rpg_chest")
-        if ch["item"] == "imp":
+        if ch["item"] == "loot":
+            self.rpg_talk("Truhe", [self.game_loot()])
+        elif ch["item"] == "imp":
             g["dun"]["opened"].add(ch["id"])
             self.rpg_offer_implants("IMPLANTAT-KISTE")
         elif ch["item"] == "key":
@@ -7893,6 +8548,7 @@ class Nova:
         if self.rpg_busy() or now < g["acd"] or now < g["kb"][2]:
             return
         g["acd"], g["swing0"], g["swing_hit"] = now + 0.34, now, set()
+        g["dash_atk"] = now < g["dash_until"] + 0.2          # Schlag direkt nach der Rolle: +50%
         self.rpg_sfx("rpg_swing")
         r = self.s["rpg"]
         need = 0.6 if self.rpg_has("beam") else 1.0
@@ -7943,7 +8599,7 @@ class Nova:
 
     def rpg_hurt(self, raw, now, sx, sy, src=None):
         g, r = self.rpg_g, self.s["rpg"]
-        if now < g["hurt"] or g["over"]:
+        if now < g["hurt"] or now < g["dash_iv"] or g["over"]:
             return
         if self.rpg_has("aegis") and not g["aegis"]:
             g["aegis"], g["hurt"] = True, now + 0.7
@@ -7955,6 +8611,9 @@ class Nova:
         if self.rpg_mut() == "glass":
             dmg = int(dmg * 1.5)
         r["hp"] -= dmg
+        g["combo"] = 0
+        g["fx"].append({"k": "num", "x": g["x"], "y": g["y"] - 14, "t0": now, "d": 0.8, "r": 0,
+                        "txt": f"-{dmg}", "col": RPG_PAL["red"]})
         g["hurt"] = now + 1.0
         if src is not None and self.rpg_has("thorn") and src in g["mons"]:
             self.rpg_hit_mon(src, self.rpg_dmg(self.rpg_stats()[1] * 0.8), now, g["x"], g["y"], "bomb")
@@ -7986,6 +8645,12 @@ class Nova:
                     g["kb"] = (-dx / d * 170, -dy / d * 170, now + 0.1)
                 return False
         m["hp"] -= dmg
+        g["fx"].append({"k": "num", "x": m["x"], "y": m["y"] - m["r"], "t0": now, "d": 0.7, "r": 0,
+                        "txt": str(int(dmg)), "col": RPG_PAL["yel"]})
+        if 0 < m["hp"] <= m["max"] * 0.2 and not m["boss"] and self.rpg_has("exec"):
+            m["hp"] = 0
+            g["fx"].append({"k": "num", "x": m["x"], "y": m["y"] - m["r"] - 12, "t0": now, "d": 0.8, "r": 0,
+                            "txt": "EXEC", "col": RPG_PAL["mag"]})
         m["flash"] = m["inv"] = now + 0.12
         self.rpg_sfx("hit")
         if not m["boss"]:
@@ -8039,7 +8704,11 @@ class Nova:
         g["fx"].append({"k": "puff", "x": m["x"], "y": m["y"], "t0": now, "d": 0.45, "r": m["r"] + 6})
         self.rpg_win(m)
         mut = self.rpg_mut()
-        cm = (1.5 if self.rpg_has("luck") else 1.0) * (1.25 if mut == "surge" else 1.0) * (2.0 if mut == "lean" else 1.0)
+        g["combo_win"] = 5.0 if self.rpg_has("combo") else 3.0
+        g["combo"] = g["combo"] + 1 if now - g["combo_t"] < g["combo_win"] else 1
+        g["combo_t"] = now
+        cm = ((1.5 if self.rpg_has("luck") else 1.0) * (1.25 if mut == "surge" else 1.0) * (2.0 if mut == "lean" else 1.0)
+              * (1.0 + 0.1 * min(g["combo"] - 1, 9)))
         f, base = m["f"], int((4 + 2 * m["f"]) * cm)
         if self.rpg_has("vamp"):
             r["hp"] = min(float(self.rpg_stats()[0]), r["hp"] + 5)
@@ -8152,6 +8821,24 @@ class Nova:
                 self.rpg_toast("Die Türen schließen sich!")
                 self.rpg_sfx("rpg_door_shut")
 
+    def rpg_dash(self):
+        """Ausweichrolle (Shift): kurzer Sprint in Laufrichtung mit kurzer Unverwundbarkeit."""
+        g, now = self.rpg_g, time.time()
+        if (g["over"] or g["fade"] or g["trans"] or g["dlg"] or g["pick"] or g["pause"]
+                or now < g["dash_cd"] or now < g["kb"][2]):
+            return
+        k = g["keys"]
+        dx = ("d" in k or "Right" in k) - ("a" in k or "Left" in k)
+        dy = ("s" in k or "Down" in k) - ("w" in k or "Up" in k)
+        if not (dx or dy):
+            dx, dy = g["face"]
+        n = math.hypot(dx, dy) or 1.0
+        g["dash_dir"] = (dx / n, dy / n)
+        g["dash_cdlen"] = 0.4 if self.rpg_has("phase") else 0.8
+        g["dash_until"], g["dash_iv"], g["dash_cd"] = now + 0.16, now + 0.28, now + g["dash_cdlen"]
+        g["fx"].append({"k": "puff", "x": g["x"], "y": g["y"], "t0": now, "d": 0.25, "r": 12})
+        self.rpg_sfx("rpg_swing")
+
     def rpg_try_move(self, ddx, ddy):
         g = self.rpg_g
         if ddx and not self.rpg_blocked(g["x"] + ddx, g["y"], 8, "p"):
@@ -8163,6 +8850,11 @@ class Nova:
         g, k = self.rpg_g, self.rpg_g["keys"]
         if now < g["kb"][2]:
             self.rpg_try_move(g["kb"][0] * dt, g["kb"][1] * dt)
+            return
+        if now < g["dash_until"]:
+            ddx, ddy = g["dash_dir"]
+            g["walk"] += dt
+            self.rpg_try_move(ddx * 300 * dt, ddy * 300 * dt)
             return
         if now < g["swing0"] + 0.24:
             return
@@ -8539,7 +9231,8 @@ class Nova:
             d = math.hypot(vx, vy) or 1.0
             if d <= 36 + m["r"] and (vx * fx + vy * fy) / d > 0.2:
                 g["swing_hit"].add(id(m))
-                self.rpg_hit_mon(m, self.rpg_dmg(max(1, atk + random.randint(-2, 2))), now, g["x"], g["y"])
+                self.rpg_hit_mon(m, max(1, int(self.rpg_dmg(max(1, atk + random.randint(-2, 2)))
+                                               * (1.5 if g["dash_atk"] else 1.0))), now, g["x"], g["y"])
         tiles, a0 = g["room"]["tiles"], math.atan2(fy, fx)
         for off in (-0.6, 0.0, 0.6):
             for dist in (20, 32):
@@ -8682,6 +9375,27 @@ class Nova:
     def rpg_shade(self):
         return {"over": "#05040a", "dun": "#030208", "in": "#05040a"}[self.rpg_g["room"]["theme"]]
 
+    def rpg_player_photo(self, fx, fy, tilt=0):
+        """Eigene RPG-Figur je Blickrichtung (aus den Emotionen); None -> gezeichnete Standardfigur.
+        Fehlt das Bild einer Richtung, wird ein vorhandenes genommen."""
+        sources = getattr(self, "emotion_sources", {})
+        order = (("rpg_up", "rpg", "rpg_down") if fy < 0 else
+                 ("rpg_down", "rpg", "rpg_up") if fy > 0 else ("rpg", "rpg_down", "rpg_up"))
+        key = next((k for k in order if k in sources), None)
+        if key is None or ImageTk is None:
+            return None
+        flip = key == "rpg" and fx < 0                # nur die Seitenansicht wird gespiegelt
+        cache = self.__dict__.setdefault("rpg_photos", {})
+        if (key, flip, tilt) not in cache:
+            im = sources[key].copy()
+            im.thumbnail((40, 44))
+            if flip:
+                im = im.transpose(Image.FLIP_LEFT_RIGHT)
+            if tilt:
+                im = im.rotate(tilt, resample=Image.BICUBIC, expand=True)
+            cache[(key, flip, tilt)] = ImageTk.PhotoImage(im)
+        return cache[(key, flip, tilt)]
+
     def rpg_draw_player(self, c, now):
         g, P = self.rpg_g, RPG_PAL
         x, y = g["x"], g["y"] + RPG_HUD
@@ -8696,19 +9410,25 @@ class Nova:
         fx, fy = g["face"]
         R = lambda a, b, d, e, fill: c.create_rectangle(x + a, y + b, x + d, y + e, fill=fill, outline="", tags="dyn")
         c.create_oval(x - 9, y + 8, x + 9, y + 14, fill=self.rpg_shade(), outline="", tags="dyn")
-        step = int(g["walk"] * 9) % 2 if g["keys"] else 0
-        R(-6, 8 + step, -1, 12, "#0a0912"); R(1, 8 + (1 - step), 6, 12, "#0a0912")
-        R(-7, -2, 7, 9, "#1c1a2e"); R(-7, 3, 7, 5, P["cyan"]); R(-1, -2, 1, 9, P["mag"])
-        R(-9, 0, -7, 7, "#2d2a4a"); R(7, 0, 9, 7, "#2d2a4a")
-        R(-7, -12, 7, 0, "#d9b79a")
-        if fy < 0:
-            R(-8, -15, 8, -1, P["mag"])
+        phase = int(g["walk"] * 8) % 4 if g["keys"] else 1     # Schritt-Takt; 1 = gerade
+        photo = self.rpg_player_photo(fx, fy, (4, 0, -4, 0)[phase])
+        if photo is not None:                          # eigene Figur, Füße auf dem Schatten
+            bob = 2 if g["keys"] and phase % 2 else 0          # leicht wippen und wiegen
+            c.create_image(x, y + 13 - bob, image=photo, anchor="s", tags="dyn")
         else:
-            R(-8, -15, 8, -8, P["mag"]); R(-2, -18, 2, -14, P["mag"])
-            if fy > 0:
-                R(-6, -8, 6, -4, P["cyan"])
+            step = int(g["walk"] * 9) % 2 if g["keys"] else 0
+            R(-6, 8 + step, -1, 12, "#0a0912"); R(1, 8 + (1 - step), 6, 12, "#0a0912")
+            R(-7, -2, 7, 9, "#1c1a2e"); R(-7, 3, 7, 5, P["cyan"]); R(-1, -2, 1, 9, P["mag"])
+            R(-9, 0, -7, 7, "#2d2a4a"); R(7, 0, 9, 7, "#2d2a4a")
+            R(-7, -12, 7, 0, "#d9b79a")
+            if fy < 0:
+                R(-8, -15, 8, -1, P["mag"])
             else:
-                R(-1 if fx > 0 else -6, -8, 6 if fx > 0 else 1, -4, P["cyan"])
+                R(-8, -15, 8, -8, P["mag"]); R(-2, -18, 2, -14, P["mag"])
+                if fy > 0:
+                    R(-6, -8, 6, -4, P["cyan"])
+                else:
+                    R(-1 if fx > 0 else -6, -8, 6 if fx > 0 else 1, -4, P["cyan"])
         dt = now - g["swing0"]
         if 0 <= dt < 0.24:
             a0 = math.atan2(fy, fx)
@@ -8804,7 +9524,7 @@ class Nova:
         P = RPG_PAL
         x, y = ch["x"], ch["y"] + RPG_HUD
         R = lambda a, b, d, e, fill, out="": c.create_rectangle(x + a, y + b, x + d, y + e, fill=fill, outline=out, tags="dyn")
-        col = {"terminal": P["mag"], "imp": P["yel"]}.get(ch["item"], P["cyan"])
+        col = {"terminal": P["mag"], "imp": P["yel"], "loot": "#ff4fd8"}.get(ch["item"], P["cyan"])
         if ch["item"] == "terminal":
             R(-12, -10, 12, 12, "#0b0b1c", col)
             if ch["open"]:
@@ -8829,6 +9549,9 @@ class Nova:
                 rr = r * (0.4 + 0.6 * p)
                 c.create_oval(x - rr, y - rr, x + rr, y + rr, fill=P["cyan"] if p < 0.5 else "#0a2a3a",
                               outline=P["mag"], width=3, tags="dyn")
+            elif k == "num":
+                c.create_text(x + 1, y - 22 * p + 1, text=e["txt"], fill="#000000", font=("Consolas", 10, "bold"), tags="dyn")
+                c.create_text(x, y - 22 * p, text=e["txt"], fill=e["col"], font=("Consolas", 10, "bold"), tags="dyn")
             elif k in ("puff", "leaf", "hit", "spark"):
                 col = {"puff": P["cyan"], "leaf": P["yel"], "hit": P["red"], "spark": "#ffffff"}[k]
                 for i in range(6):
@@ -9011,6 +9734,12 @@ class Nova:
                 c.create_rectangle(81, HUD + 7, 81 + (W - 162) * max(0, boss["hp"]) / boss["max"], HUD + 13,
                                    fill=P["mag"], outline="", tags="dyn")
                 c.create_text(W // 2, HUD + 22, text=boss["name"], fill=LIGHT, font=("Consolas", 8, "bold"), tags="dyn")
+        if g["combo"] >= 2 and now - g["combo_t"] < g["combo_win"]:
+            c.create_text(W - 10, HUD + 12, anchor="ne", text=f"KOMBO x{g['combo']}", fill=P["yel"],
+                          font=("Consolas", 10, "bold"), tags="dyn")
+        if now < g["dash_cd"]:
+            c.create_rectangle(8, HUD + H - 6, 8 + 40 * (1 - (g["dash_cd"] - now) / g["dash_cdlen"]), HUD + H - 3,
+                               fill=P["cyan"], outline="", tags="dyn")
         text, until = g["toast"]
         if text and now < until:
             c.create_text(W // 2 + 1, HUD + H - 16, text=text, fill="#000000", font=("Consolas", 11, "bold"), tags="dyn")
@@ -9036,6 +9765,15 @@ class Nova:
         self.rpg_draw_hud(now)
         c.tag_raise("hud")
 
+    def rpg_draw_pause(self):
+        c, P = self.rpg_ui["cv"], RPG_PAL
+        c.create_rectangle(0, RPG_HUD, RPG_PW, RPG_HUD + RPG_PH, fill="#000000", stipple="gray50",
+                           outline="", tags="dyn")
+        c.create_text(RPG_PW // 2, RPG_HUD + RPG_PH // 2 - 12, text="PAUSE", fill=P["cyan"],
+                      font=("Consolas", 20, "bold"), tags="dyn")
+        c.create_text(RPG_PW // 2, RPG_HUD + RPG_PH // 2 + 14, text="P drücken oder ins Fenster klicken",
+                      fill=LIGHT, font=("Consolas", 9, "bold"), tags="dyn")
+
     def rpg_refresh(self):
         ui = getattr(self, "rpg_ui", None)
         if not ui or self.rpg_window is None:
@@ -9044,6 +9782,12 @@ class Nova:
         g = self.rpg_g
         where = f"Node {g['dun']['f']}" if g["area"] == "dun" else "Sektor"
         try:
+            sig = (r["lvl"], r["xp"], r["gold"], int(r["hp"]), max_hp, atk, dfn, r["potions"], r["bombs"], where,
+                   r["floor"], r["best"], r["hearts"], r["wins"], r["seed"], self.sfx_enabled, len(r["imp"]),
+                   tuple(getattr(self, "rpg_lines", [])))
+            if sig == ui.get("sig"):
+                return
+            ui["sig"] = sig
             ui["stats"].config(text=f"Lv {r['lvl']}  XP {r['xp']}/{25 * r['lvl']}   Credits {r['gold']}\n"
                                     f"HP {int(r['hp'])}/{max_hp}   ATK {atk}  DEF {dfn}   Kits {r['potions']}   EMP {r['bombs']}\n"
                                     f"{where}   nächste Node {r['floor']} (Rekord {r['best']})   "
@@ -9058,18 +9802,25 @@ class Nova:
         win = self.rpg_window
         if win is None:
             return
+        delay = 120
         try:
             if not win.winfo_exists():
                 return
-            now = time.time()
+            t0, now = time.perf_counter(), time.time()
             g = self.rpg_g
             dt, g["t"] = min(0.05, now - g["t"]), now
             self.rpg_regen()
+            active = not g["pause"] and win.focus_displayof() is not None   # ohne Fokus/bei Pause ruht das Spiel
             try:
-                if win.focus_displayof() is not None:        # ohne Fokus pausiert das Spiel
+                if active:
+                    g["idle_drawn"] = False
                     self.rpg_step(dt, now)
-                if self.rpg_window is not None:
+                    if self.rpg_window is not None:
+                        self.rpg_draw(now)
+                elif not g["idle_drawn"]:                  # Pause nur einmal zeichnen statt 30x pro Sekunde
                     self.rpg_draw(now)
+                    self.rpg_draw_pause()
+                    g["idle_drawn"] = True
             except tk.TclError:
                 raise
             except Exception:
@@ -9078,7 +9829,9 @@ class Nova:
                 g["n"] += 1
                 if g["n"] % 8 == 0:
                     self.rpg_refresh()
-                self.rpg_after = win.after(33, self.rpg_loop)
+                if active:
+                    delay = max(1, 33 - int((time.perf_counter() - t0) * 1000))   # Zeichenzeit abziehen
+                self.rpg_after = win.after(delay, self.rpg_loop)
         except tk.TclError:
             pass
 
@@ -9089,6 +9842,18 @@ class Nova:
         if not down:
             g["keys"].discard(k)
             g["held"].discard(k)
+            return
+        if k in ("p", "Escape", "Shift_L", "Shift_R"):
+            if k in g["held"]:
+                return
+            g["held"].add(k)
+            if k in ("p", "Escape"):
+                g["pause"] = not g["pause"]
+                g["keys"].clear()
+            else:
+                self.rpg_dash()
+            return
+        if g["pause"]:
             return
         p = g["pick"]
         if p:
@@ -9127,6 +9892,9 @@ class Nova:
     def rpg_click(self, e, win):
         win.focus_set()
         g = self.rpg_g
+        if g["pause"]:
+            g["pause"] = False
+            return
         if g["pick"]:
             i = self.rpg_pick_at(e.x, e.y)
             if i is not None:
@@ -9158,7 +9926,7 @@ class Nova:
         win = NovaToplevel(self.root)
         win.title("NOVA – RPG")
         win.configure(bg=PANEL)
-        win.geometry("480x710")
+        win.geometry("480x724")
         win.protocol("WM_DELETE_WINDOW", self.close_rpg_window)
         self.rpg_window = win
         ui = self.rpg_ui = {}
@@ -9166,7 +9934,8 @@ class Nova:
         tk.Label(win, text="NOVA · RPG // NETRUNNER", bg=PANEL, fg=ACCENT,
                  font=("Consolas", 16, "bold")).pack(pady=(8, 0))
         tk.Label(win, text="WASD/Pfeile = laufen · Leertaste = Klinge / Sprechen / Öffnen\n"
-                           "B = EMP-Bombe · Q = Nano-Kit · Klick = Schlag · Pausiert ohne Fokus.\n"
+                           "B = EMP-Bombe · Q = Nano-Kit · Shift = Rolle · P = Pause · Klick = Schlag\n"
+                           "Schlag direkt nach der Rolle = +50% · Kills in Folge = Kombo-Bonus.\n"
                            "Fortschritt wird gespeichert, HP regenerieren offline.",
                  bg=PANEL, fg=DIM, font=("Consolas", 8), wraplength=450).pack(pady=(0, 4))
         ui["cv"] = tk.Canvas(win, width=RPG_PW, height=RPG_HUD + RPG_PH, bg="#000000",
@@ -10095,9 +10864,7 @@ class Nova:
             self.finish_prompt(text)
             return
         self.end_feeding()
-        if text.strip() and self.store_mode:
-            self.stash_text(text)
-        elif text.strip():
+        if text.strip():                     # Eingabefeld füttert immer; Speichern gilt nur für Ziehen/Einfügen
             self.eat_words(text.split()[:5], remember=True)
         else:
             self.feed_clipboard()
@@ -11271,6 +12038,95 @@ class Nova:
         now = kernel32.GetTickCount64() & 0xFFFFFFFF
         return ((now - info.dwTime) & 0xFFFFFFFF) / 1000
 
+    # ================= Shiny (Regenbogen-Teile, nur aus Kisten) =================
+    def shiny_on(self, key):
+        """True, wenn man das Shiny dieses Teils besitzt und es eingeschaltet hat."""
+        return key in self.s.get("shiny_on", ()) and key in self.s.get("shiny", ())
+
+    def shop_photo(self, key, sc):
+        """(normal, gespiegelt) eines PNG-Teils; bei Shiny wandert der Regenbogen mit der Zeit."""
+        ent = self._shop_ph[(key, round(sc, 2), self.shiny_on(key))]
+        return ent[(self.t // 2) % len(ent)] if isinstance(ent, list) else ent
+
+    def toggle_shiny(self, key):
+        if key not in self.s.get("shiny", ()):
+            return
+        on = self.s.setdefault("shiny_on", [])
+        if key in on:
+            on.remove(key)
+        else:
+            on.append(key)
+            self.say("✨ Shiny!", 2, speak=False)
+
+    def delete_all_shinys(self):
+        """Entfernt alle Shinys (Besitz und Anzeige); normale Teile bleiben. Offene Fenster ziehen nach."""
+        self.s["shiny"] = []
+        self.s["shiny_on"] = []
+        self.save()
+        if getattr(self, "all_shop_sync", None):
+            self.all_shop_sync(True)
+        if getattr(self, "case_win", None) is not None:
+            try:
+                self.case_info()
+            except tk.TclError:
+                pass
+
+    def shiny_recolor(self, c, marks):
+        """Gezeichnete Teile (keine PNGs) bekommen wandernde Regenbogenfarben, wenn ihr Shiny an ist."""
+        all_ids = c.find_withtag("acc")
+        for n, (key, mid) in enumerate(marks):
+            if not self.shiny_on(key):
+                continue
+            end = marks[n + 1][1] if n + 1 < len(marks) else 1 << 60
+            for i, t in enumerate(t for t in all_ids if mid < t < end):
+                kind = c.type(t)
+                if kind not in ("polygon", "line", "rectangle", "oval", "arc"):
+                    continue
+                h = self.t * 0.012 + i * 0.17 + n * 0.05
+                col, col2 = self._hue_hex(h, 0.8, 1.0), self._hue_hex(h + 0.5, 0.75, 1.0)
+                try:
+                    if kind == "line" or (kind == "arc" and c.itemcget(t, "style") == "arc"):
+                        c.itemconfigure(t, **({"fill": col} if kind == "line" else {"outline": col}))
+                        continue
+                    if c.itemcget(t, "fill"):
+                        c.itemconfigure(t, fill=col)
+                    if c.itemcget(t, "outline"):
+                        c.itemconfigure(t, outline=col2)
+                except tk.TclError:
+                    pass
+
+    def game_loot(self):
+        """Vergibt ein zufälliges Cosmetic (selten Shiny) aus Farm/RPG und gibt den Fundtext zurück."""
+        load_shop_images()
+        key = case_picker("basic")()
+        name, price = SHOP[key]
+        shiny = random.random() < GAME_SHINY_CHANCE
+        new_base = key not in self.s["owned"]
+        new_shiny = shiny and key not in self.s["shiny"]
+        if new_base:
+            self.s["owned"].append(key)
+        if new_shiny:
+            self.s["shiny"].append(key)
+            self.s["shiny_on"].append(key)
+        label = ("✨ SHINY " if shiny else "") + name
+        if new_base or new_shiny:
+            if key not in self.s["worn"]:
+                self.s["worn"].append(key)
+            msg = f"{label} gefunden!"
+        else:
+            self.s["points"] += price // 2
+            msg = f"{label} (doppelt) +{price // 2} Pkt"
+        self.save()
+        if getattr(self, "all_shop_sync", None):
+            self.all_shop_sync(True)
+        if getattr(self, "case_win", None) is not None and not self.case_busy:
+            try:
+                self.case_info()
+            except tk.TclError:
+                pass
+        self.say(("✨ " if shiny else "🎁 ") + msg, 5, speak=False)
+        return msg
+
     # ================= Kisten (CS-Stil) =================
     def case_sfx(self, kind):
         """Ton ohne Mindestabstand (für das schnelle Ticken)."""
@@ -11283,21 +12139,23 @@ class Nova:
             except (RuntimeError, OSError):
                 pass
 
-    def case_thumb(self, key, bg):
+    def case_thumb(self, key, bg, shiny=False):
         cache = self.__dict__.setdefault("_case_th", {})
-        if (key, bg) not in cache:
+        if (key, bg, shiny) not in cache:
             ph, info = None, SHOP_IMG.get(key)
             if info and Image is not None and ImageTk is not None:
                 try:
                     im = Image.open(io.BytesIO(info[0])).convert("RGBA")
                     im.thumbnail((60, 60))
+                    if shiny:
+                        im = rainbow_image(im)
                     base = Image.new("RGBA", im.size, bg)
                     base.alpha_composite(im)
                     ph = ImageTk.PhotoImage(base.convert("RGB"))
                 except (OSError, ValueError):
                     ph = None
-            cache[(key, bg)] = ph
-        return cache[(key, bg)]
+            cache[(key, bg, shiny)] = ph
+        return cache[(key, bg, shiny)]
 
     def open_case_window(self):
         w = getattr(self, "case_win", None)
@@ -11311,8 +12169,9 @@ class Nova:
         load_shop_images()
         win = self.case_win = NovaToplevel(self.root)
         win.title("NOVA – Kisten")
+        win.attributes("-topmost", True)              # sonst verdeckt das (topmost) Shop-Fenster die Kisten
         win.configure(bg=PANEL)
-        win.geometry("640x380")
+        win.geometry("640x460")
         win.protocol("WM_DELETE_WINDOW", self.close_case_window)
         self.case_busy, self.case_state, self.case_after = False, None, None
         self.case_sel = getattr(self, "case_sel", "basic")
@@ -11330,11 +12189,168 @@ class Nova:
         self.case_cv.bind("<Button-1>", lambda e: self.case_state and self.case_state.update(skip=True))
         self.case_odds = tk.Frame(win, bg=PANEL)
         self.case_odds.pack()
+        self.case_left_lbl = tk.Label(win, bg=PANEL, fg=DIM, font=("Consolas", 9), wraplength=600)
+        self.case_left_lbl.pack(pady=(2, 0))
         self.case_res = tk.Label(win, bg=PANEL, fg=LIGHT, font=("Consolas", 11, "bold"), height=2)
         self.case_res.pack()
+        self.case_hist_fr = tk.Frame(win, bg=PANEL)       # letzte Gewinne als Farbkästchen (neu links)
+        self.case_hist_fr.pack(pady=(0, 6))
+        self.case_info()
         self.case_open_btn = nova_button(win, "ÖFFNEN", self.case_open, primary=True, width=16)
         self.case_open_btn.pack(pady=(0, 8))
         self.case_select(self.case_sel)
+
+    def case_info(self):
+        """Sammelstand (noch zu finden) und Verlauf der letzten Gewinne."""
+        left = [k for k in SHOP if k not in self.s["owned"]]
+        if not left:
+            self.case_left_lbl.configure(text="🏆 Alles gefunden! Du besitzt jedes Teil.", fg="#ffd700")
+        elif len(left) <= 3:
+            self.case_left_lbl.configure(
+                text=f"Nur noch {len(left)} zu finden: " + ", ".join(SHOP[k][0] for k in left), fg=ACCENT)
+        else:
+            self.case_left_lbl.configure(text=f"Gefunden: {len(SHOP) - len(left)}/{len(SHOP)}", fg=DIM)
+        for ch in self.case_hist_fr.winfo_children():
+            ch.destroy()
+        for i, ri in enumerate(getattr(self, "case_hist", [])[:12]):
+            col = self._hue_hex(i * 0.13) if ri >= 100 else RARITIES[ri][2]      # 100+ = Shiny
+            tk.Label(self.case_hist_fr, bg=col, width=2, height=1).pack(side="left", padx=1)
+
+    def case_pulse(self, tag, col, n=10):
+        """Das Gewinnfeld blinkt kurz in seiner Seltenheitsfarbe."""
+        try:
+            if n <= 0:
+                self.case_cv.itemconfigure(tag, outline="#ffffff", width=4)
+                return
+            self.case_cv.itemconfigure(tag, outline="#ffffff" if n % 2 else col, width=4)
+            self.case_win.after(130, lambda: self.case_pulse(tag, col, n - 1))
+        except (tk.TclError, AttributeError):
+            pass
+
+    def case_celebrate(self, ri, tag, rcol, msg):
+        """Legendär: goldener/magenta Glitzerregen · Mythisch: Regenbogen-Feuerwerk, Schockwellen,
+        Bildschirmblitz, Regenbogen-Rand und -Text. Läuft ~3 s bzw. ~5 s und bricht bei neuer Kiste ab."""
+        cv, win = self.case_cv, self.case_win
+        token = self.__dict__["case_fx_token"] = getattr(self, "case_fx_token", 0) + 1
+        mythic = ri >= 5
+        frames = 150 if mythic else 95
+        w, h = int(cv["width"]), int(cv["height"])
+        bb = cv.bbox(tag)
+        cx, cy = ((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2) if bb else (w / 2, h / 2)
+        parts, rings = [], []
+        star = ("✦", "✧", "✶", "✷", "·", "•")
+        legend_cols = ("#ffd700", "#ff9de6", "#d32ce6", "#ffffff", "#ffb347")
+
+        def spawn(x, y, vx, vy, big=False):
+            col = self._hue_hex(random.random(), 0.7, 1.0) if mythic else random.choice(legend_cols)
+            size = random.randint(14, 26) if big else random.randint(8, 16)
+            pid = cv.create_text(x, y, text=random.choice(star), fill=col, tags="celeb",
+                                 font=("Segoe UI Symbol", size, "bold"))
+            parts.append({"id": pid, "vx": vx, "vy": vy, "life": random.randint(35, 80),
+                          "ph": random.random() * 6.28})
+
+        for _ in range(70 if mythic else 40):             # Explosion vom Gewinnfeld
+            a, v = random.uniform(0, 6.283), random.uniform(2, 9 if mythic else 7)
+            spawn(cx, cy, math.cos(a) * v, math.sin(a) * v - 1.5, big=True)
+        if mythic:
+            for sfx_delay in (260, 520):
+                win.after(sfx_delay, lambda: self.case_sfx("win"))
+
+        def step(n=0):
+            try:
+                if token != self.case_fx_token or not win.winfo_exists():
+                    return
+                t = n / 30.0
+                if n >= frames:                           # aufräumen
+                    cv.delete("celeb")
+                    cv.configure(bg=PANEL2)
+                    win.configure(highlightbackground=ACCENT, highlightcolor=ACCENT)
+                    cv.itemconfigure(tag, outline="#ffffff", width=4)
+                    self.case_res.configure(text=msg, fg=rcol, font=("Consolas", 14, "bold"))
+                    return
+                hue = n * (0.03 if mythic else 0.012)
+                # Blitz: weiß -> Hintergrund
+                if n < 14:
+                    cv.configure(bg=self._mix_hex("#ffffff" if mythic else "#fff3b0", PANEL2, n / 14))
+                elif mythic:                              # danach pulsiert der Hintergrund leicht im Regenbogen
+                    cv.configure(bg=self._mix_hex(PANEL2, self._hue_hex(hue, 0.9, 0.5), 0.22))
+                # Fensterrand
+                bc = self._hue_hex(hue, 0.9, 1.0) if mythic else self._mix_hex(
+                    rcol, "#ffd700", (math.sin(t * 8) + 1) / 2)
+                win.configure(highlightbackground=bc, highlightcolor=bc)
+                # Gewinnfeld
+                cv.itemconfigure(tag, outline=bc if (n // 3) % 2 or mythic else "#ffffff", width=5)
+                # Ergebnistext
+                txt = f"✦ {msg} ✦" if (n // 6) % 2 else f"✧ {msg} ✧"
+                self.case_res.configure(text=txt, fg=self._hue_hex(hue + 0.3, 0.6, 1.0) if mythic else bc,
+                                        font=("Consolas", 16 if mythic else 14, "bold"))
+                # Schockwellen
+                if mythic and n in (0, 10, 20, 32):
+                    rid = cv.create_oval(cx, cy, cx, cy, outline="#ffffff", width=6, tags="celeb")
+                    rings.append([rid, 0.0])
+                for rg in list(rings):
+                    rg[1] += 11
+                    r = rg[1]
+                    cv.coords(rg[0], cx - r, cy - r, cx + r, cy + r)
+                    cv.itemconfigure(rg[0], outline=self._hue_hex(hue + r / 300, 0.8, 1.0),
+                                     width=max(1, 7 - int(r / 60)))
+                    if r > 420:
+                        cv.delete(rg[0])
+                        rings.remove(rg)
+                # Glitzerregen von oben
+                for _ in range(5 if mythic else 2):
+                    if len(parts) < 150:
+                        spawn(random.uniform(0, w), -6, random.uniform(-0.6, 0.6), random.uniform(1.4, 3.2))
+                for pt in list(parts):
+                    pt["life"] -= 1
+                    pt["vy"] += 0.06
+                    cv.move(pt["id"], pt["vx"], pt["vy"])
+                    pt["vx"] *= 0.985
+                    if pt["life"] <= 0 or cv.coords(pt["id"])[1] > h + 10:
+                        cv.delete(pt["id"])
+                        parts.remove(pt)
+                        continue
+                    tw = (math.sin(n * 0.5 + pt["ph"]) + 1) / 2                      # Funkeln
+                    col = (self._hue_hex(hue + pt["ph"], 0.7 + 0.3 * tw, 1.0) if mythic
+                           else self._mix_hex(random.choice(legend_cols), "#ffffff", tw * 0.6))
+                    cv.itemconfigure(pt["id"], fill=col)
+                cv.tag_raise("celeb")
+                win.after(33, lambda: step(n + 1))
+            except (tk.TclError, AttributeError):
+                pass
+        step()
+
+    def case_rainbow_text(self, n):
+        """Shiny-Gewinn: Ergebnis-Text läuft kurz durch den Regenbogen."""
+        try:
+            if n >= 50 or self.case_busy:
+                return
+            self.case_res.configure(fg=self._hue_hex(n * 0.05, 0.6))
+            self.case_win.after(60, lambda: self.case_rainbow_text(n + 1))
+        except (tk.TclError, AttributeError):
+            pass
+
+    def case_sparks(self, cx, cy, col):
+        cv = self.case_cv
+        parts = []
+        for _ in range(20):
+            a, v = random.uniform(0, 6.283), random.uniform(2, 6)
+            pid = cv.create_oval(cx - 3, cy - 3, cx + 3, cy + 3, fill=col or self._hue_hex(random.random()),
+                                 outline="", tags="spark")
+            parts.append([pid, math.cos(a) * v, math.sin(a) * v - 2])
+
+        def step(n=0):
+            try:
+                if n >= 32:
+                    cv.delete("spark")
+                    return
+                for pt in parts:
+                    cv.move(pt[0], pt[1], pt[2])
+                    pt[2] += 0.25
+                self.case_win.after(25, lambda: step(n + 1))
+            except (tk.TclError, AttributeError):
+                pass
+        step()
 
     def case_select(self, k):
         if self.case_busy:
@@ -11347,22 +12363,31 @@ class Nova:
         w = CASES[k][3]
         for (rid, name, col), x in zip(RARITIES, w):
             if x:
-                tk.Label(self.case_odds, text=f"{name} {x / sum(w) * 100:.1f}%", bg=PANEL, fg=col,
+                pr = x / sum(w) * 100
+                tk.Label(self.case_odds, text=f"{name} {pr:.2f}%" if pr < 1 else f"{name} {pr:.1f}%", bg=PANEL, fg=col,
                          font=("Consolas", 8, "bold")).pack(side="left", padx=4)
         self.case_pts.configure(text=f"{int(self.s['points'])} Pkt")
         pick = case_picker(k)
         self.case_build_reel([pick() for _ in range(8)])
         self.case_res.configure(text="Klick aufs Band = überspringen", fg=DIM)
 
-    def case_build_reel(self, items):
+    def case_build_reel(self, items, shiny=()):
         c, T = self.case_cv, CASE_TILE
         c.delete("all")
         for i, key in enumerate(items):
             col = RARITIES[rar_index(key)][2]
+            sh = i in shiny
             x1, x2 = i * T + 3, (i + 1) * T - 3
-            c.create_rectangle(x1, 8, x2, 8 + T, fill=PANEL, outline=col, width=2, tags=("reel", f"r{i}"))
-            c.create_rectangle(x1, 8 + T - 8, x2, 8 + T, fill=col, outline="", tags="reel")
-            ph = self.case_thumb(key, PANEL)
+            c.create_rectangle(x1, 8, x2, 8 + T, fill=PANEL, outline=self._hue_hex(i * 0.11) if sh else col,
+                               width=3 if sh else 2, tags=("reel", f"r{i}"))
+            if sh:                                   # Shiny: Regenbogen-Streifen statt einfarbigem
+                seg = (x2 - x1) / 7
+                for j in range(7):
+                    c.create_rectangle(x1 + j * seg, 8 + T - 8, x1 + (j + 1) * seg, 8 + T,
+                                       fill=self._hue_hex(j / 7), outline="", tags="reel")
+            else:
+                c.create_rectangle(x1, 8 + T - 8, x2, 8 + T, fill=col, outline="", tags="reel")
+            ph = self.case_thumb(key, PANEL, sh)
             if ph:
                 c.create_image((x1 + x2) / 2, 8 + T / 2 - 8, image=ph, tags="reel")
             else:
@@ -11370,6 +12395,8 @@ class Nova:
                               font=("Segoe UI Emoji", 28), fill=LIGHT, tags="reel")
             c.create_text((x1 + x2) / 2, 8 + T - 18, text=SHOP_SHORT[key], font=("Consolas", 8, "bold"),
                           fill=LIGHT, tags="reel")
+            if sh:
+                c.create_text(x1 + 12, 22, text="✨", font=("Segoe UI Emoji", 11), tags="reel")
         cw = int(c["width"])
         c.create_line(cw / 2, 0, cw / 2, T + 16, fill="#ffd700", width=3, tags="mark")
         c.create_polygon(cw / 2 - 8, 0, cw / 2 + 8, 0, cw / 2, 10, fill="#ffd700", outline="", tags="mark")
@@ -11383,19 +12410,31 @@ class Nova:
             self.case_res.configure(text=f"Dafür fehlen {price - int(self.s['points'])} Punkte.", fg=ACCENT)
             return
         self.s["points"] -= price
+        self.case_fx_token = getattr(self, "case_fx_token", 0) + 1      # laufende Show beenden
+        try:
+            self.case_cv.delete("celeb")
+            self.case_cv.configure(bg=PANEL2)
+            self.case_win.configure(highlightbackground=ACCENT, highlightcolor=ACCENT)
+        except (tk.TclError, AttributeError):
+            pass
+        if getattr(self, "all_shop_sync", None):
+            self.all_shop_sync(False)                 # nur Punkte im offenen Shop, Liste erst nach dem Ergebnis
         pick = case_picker(k)
         N, WIN = 64, 52
         items = [pick() for _ in range(N)]
         items[WIN] = pick()
+        chance = SHINY_CHANCE.get(k, 0.0)
+        shiny_set = {i for i in range(N) if random.random() < chance}      # Gewinn-Feld entscheidet auch das Ergebnis
         cw = int(self.case_cv["width"])
-        self.case_state = {"items": items, "win": WIN, "t0": time.monotonic(), "dur": 6.0, "pos": 0.0, "last": -1,
+        self.case_state = {"items": items, "win": WIN, "shiny": WIN in shiny_set,
+                           "t0": time.monotonic(), "dur": 6.0, "pos": 0.0, "last": -1,
                            "target": WIN * CASE_TILE + CASE_TILE / 2 - cw / 2 + random.uniform(-0.4, 0.4) * CASE_TILE,
                            "cw": cw, "done": False}
         self.case_busy = True
         self.case_open_btn.configure(state="disabled")
         self.case_pts.configure(text=f"{int(self.s['points'])} Pkt")
-        self.case_res.configure(text="…", fg=LIGHT)
-        self.case_build_reel(items)
+        self.case_res.configure(text="…", fg=LIGHT, font=("Consolas", 11, "bold"))
+        self.case_build_reel(items, shiny_set)
         self.case_step()
 
     def case_step(self):
@@ -11409,7 +12448,10 @@ class Nova:
         tile = int((pos + st["cw"] / 2) // CASE_TILE)
         if tile != st["last"]:
             st["last"] = tile
-            self.case_sfx("tick")
+            now = time.monotonic()
+            if now - st.get("tick_t", 0.0) >= CASE_TICK_GAP:   # schneller würde jeder Tick den vorigen abwürgen
+                st["tick_t"] = now
+                self.case_sfx("tick")
         if p >= 1.0:
             self.case_finish()
         else:
@@ -11424,25 +12466,53 @@ class Nova:
         name, price = SHOP[key]
         ri = rar_index(key)
         rname, rcol = RARITIES[ri][1], RARITIES[ri][2]
-        if key in self.s["owned"]:
-            back = price // 2
-            self.s["points"] += back
-            msg = f"{name} ({rname}) · Duplikat +{back} Pkt"
-        else:
+        shiny = bool(st.get("shiny"))
+        new_base = key not in self.s["owned"]
+        new_shiny = shiny and key not in self.s["shiny"]
+        if new_base:
             self.s["owned"].append(key)
             self.s["worn"].append(key)
-            msg = f"{name} ({rname}) · NEU!"
+        if new_shiny:
+            self.s["shiny"].append(key)
+            self.s["shiny_on"].append(key)
+            if key not in self.s["worn"]:
+                self.s["worn"].append(key)
+        if new_base or new_shiny:
+            if shiny:
+                msg = f"✨ SHINY {name} ({rname}) · " + ("NEU!" if new_base else "Shiny NEU!")
+            else:
+                msg = f"{name} ({rname}) · NEU!"
+        else:
+            back = price // 2
+            self.s["points"] += back
+            msg = f"{'✨ SHINY ' if shiny else ''}{name} ({rname}) · Duplikat +{back} Pkt"
+        if getattr(self, "all_shop_sync", None):      # offener Shop: Liste neu + Telefon freut sich
+            self.all_shop_sync(True, (f"Shiny {name}!!" if shiny else f"Wow, {name}!" if ri >= 3 else "Neues Teil!")
+                               if "NEU" in msg else "Doppelt... gibt halb zurück.")
+        self.case_hist = ([ri + 100 if shiny else ri] + getattr(self, "case_hist", []))[:12]
         try:
-            self.case_cv.itemconfigure(f"r{st['win']}", outline="#ffffff", width=4)
-            self.case_res.configure(text=msg, fg=rcol)
+            self.case_res.configure(text=msg, fg=self._hue_hex(0.9) if shiny else rcol,
+                                    font=("Consolas", 14 if ri >= 3 or shiny else 11, "bold"))
             self.case_pts.configure(text=f"{int(self.s['points'])} Pkt")
             self.case_open_btn.configure(state="normal")
+            self.case_info()
+            tag = f"r{st['win']}"
+            if ri >= 4:                               # Legendär/Mythisch: große Show
+                self.case_celebrate(ri, tag, "#ff4fd8" if shiny else rcol, msg)
+            else:
+                self.case_pulse(tag, "#ff4fd8" if shiny else rcol, 10 if ri >= 2 or shiny else 4)
+                if shiny:
+                    self.case_rainbow_text(0)
+                if ri >= 3 or shiny:
+                    bb = self.case_cv.bbox(tag)
+                    if bb:
+                        self.case_sparks((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, None if shiny else rcol)
         except tk.TclError:
             pass
         self.case_busy = False
-        if ri >= 3:
+        if ri >= 3 or shiny:
             self.case_sfx("win")
-        self.say(f"{name}! {rname}.", 4, speak=False)
+        self.say(f"✨ Shiny {name}!" if shiny else f"{name}! {rname}.", 4, speak=False)
         self.quest_event("buy")
         self.save()
 
@@ -11678,8 +12748,83 @@ class Nova:
         if not self.s["worn"]:
             self.say("Erst ein Accessoire anlegen!", 3, speak=False)
             return
+        if getattr(self, "acc_edit", False):
+            return
+        self.acc_snapshot = {k: list(v) for k, v in self.s["acc_pos"].items()}
         self.acc_edit, self.acc_sel, self.acc_drag = True, None, None
+        self.acc_edit_ui_show()
         self.say("Zieh die Teile dahin, wo du sie willst.", 4, speak=False)
+
+    def acc_edit_save(self):
+        """Anordnung übernehmen und speichern."""
+        self.acc_edit = self.acc_drag = self.acc_sel = None
+        self.acc_snapshot = None
+        self.acc_edit_ui_hide()
+        self.save()
+        self.say("Anordnung gespeichert.", 2, speak=False)
+
+    def acc_edit_undo(self):
+        """Alle Änderungen seit Beginn des Anordnens zurücknehmen (Bearbeiten läuft weiter)."""
+        snap = getattr(self, "acc_snapshot", None)
+        if snap is None:
+            return
+        self.s["acc_pos"] = {k: list(v) for k, v in snap.items()}
+        self.acc_sel = self.acc_drag = None
+        self.say("Rückgängig gemacht.", 2, speak=False)
+
+    def acc_edit_ui_hide(self):
+        ui = getattr(self, "acc_ui", None)
+        self.acc_ui = None
+        if ui is not None:
+            try:
+                ui.destroy()
+            except tk.TclError:
+                pass
+        slot = getattr(self, "acc_slot", None)
+        if slot is not None:                          # leerer Rahmen behält sonst seine alte Höhe (Tk)
+            try:
+                slot.config(height=1)
+            except tk.TclError:
+                pass
+
+    def acc_edit_ui_show(self):
+        """Feld mit Speichern/Rückgängig: im Shop-Fenster, wenn es offen ist, sonst als eigenes Fensterchen."""
+        self.acc_edit_ui_hide()
+        slot = getattr(self, "acc_slot", None)
+        in_shop = False
+        if slot is not None and getattr(self, "all_shop_win", None) is not None:
+            try:
+                in_shop = bool(slot.winfo_exists())
+            except tk.TclError:
+                in_shop = False
+        try:
+            if in_shop:
+                box = tk.Frame(slot, bg=PANEL2, highlightthickness=2, highlightbackground=ACCENT)
+                box.pack(fill="x", padx=16, pady=(6, 2))
+            else:
+                box = NovaToplevel(self.root)
+                box.title("NOVA – Anordnen")
+                box.attributes("-topmost", True)
+                box.resizable(False, False)
+                box.configure(bg=PANEL2, highlightthickness=2, highlightbackground=ACCENT)
+                box.geometry(f"+{max(0, (box.winfo_screenwidth() - 430) // 2)}"
+                             f"+{max(0, box.winfo_screenheight() - 190)}")
+                box.protocol("WM_DELETE_WINDOW", self.acc_edit_save)
+            tk.Label(box, text="✋ ANORDNEN", bg=PANEL2, fg=ACCENT,
+                     font=("Consolas", 11, "bold")).pack(side="top", anchor="w", padx=10, pady=(6, 0))
+            tk.Label(box, text="Teile ziehen · Mausrad = Größe · Rechtsklick = Teil zurücksetzen",
+                     bg=PANEL2, fg=LIGHT, font=("Consolas", 8)).pack(side="top", anchor="w", padx=10)
+            row = tk.Frame(box, bg=PANEL2)
+            row.pack(fill="x", padx=10, pady=8)
+            tk.Button(row, text="↩ Rückgängig", command=self.acc_edit_undo, bg=PANEL, fg=LIGHT,
+                      activebackground=EDGE, activeforeground=LIGHT, relief="flat", padx=14, pady=5,
+                      font=("Consolas", 10)).pack(side="left", expand=True, fill="x", padx=(0, 4))
+            tk.Button(row, text="💾 Speichern", command=self.acc_edit_save, bg=ACCENT, fg=PANEL,
+                      activebackground=LIGHT, activeforeground=PANEL, relief="flat", padx=14, pady=5,
+                      font=("Consolas", 10, "bold")).pack(side="left", expand=True, fill="x", padx=(4, 0))
+            self.acc_ui = box
+        except tk.TclError:
+            self.acc_ui = None
 
     def _acc_hit(self, x, y):
         k = self.accessory_scale()
@@ -11694,9 +12839,7 @@ class Nova:
     def _acc_press(self, e):
         key = self._acc_hit(e.x, e.y)
         if not key:
-            self.acc_edit = self.acc_drag = self.acc_sel = None
-            self.save()
-            self.say("Gespeichert.", 2, speak=False)
+            self.acc_sel = self.acc_drag = None      # Leerklick beendet nichts mehr: Speichern-Knopf nutzen
             return
         self.acc_sel = key
         self.acc_drag = (e.x, e.y)
@@ -11734,7 +12877,6 @@ class Nova:
         key = self._acc_hit(e.x, e.y)
         if key:
             self.s["acc_pos"].pop(key, None)
-            self.save()
 
     def say(self, text, seconds=5, speak=True, ai_context=None):
         """Zeigt Text. Nur Idle-/Streichel-Sprüche werden durch KI-Zeilen ersetzt, beim Füttern
@@ -11766,6 +12908,29 @@ class Nova:
         if (speak and self.voice_enabled and not self.game_end and not self.ai_voice_busy
                 and not self.ai_voice_continuous):
             self.speak_text(text)
+
+    def lucky_roll(self, now):
+        """Sehr seltener Glücksmoment: einmal pro Minute gewürfelt, grob alle 40 Stunden (mit Glücks-Chip
+        aus dem RPG doppelt so oft, Login-Serie erhöht die Chance leicht)."""
+        if now - getattr(self, "_lucky_t", 0.0) < 60:
+            return
+        self._lucky_t = now
+        if self.sleeping or self.system_dozing or self.quitting:
+            return
+        streak = min(10, int(self.s["daily"].get("streak", 0)))
+        chance = (1 / 2400) * (2.0 if self.rpg_has("luck") else 1.0) * (1 + 0.1 * streak)
+        if random.random() >= chance:
+            return
+        self.lucky_moment(7777 if random.random() < 0.15 else 777)   # selten sogar der Jackpot
+
+    def lucky_moment(self, reward):
+        self.s["lucky_count"] = int(self.s.get("lucky_count", 0)) + 1
+        self.add_points(reward, announce=True)
+        self.set_emotion_override("happy", 8)
+        self.sfx_play("clink", force=True)
+        self.say(f"✨ GOLDENER MOMENT! +{reward} Punkte. Das passiert fast nie! "
+                 f"(Glücksmoment Nr. {self.s['lucky_count']})", 10, speak=False)
+        self.save()
 
     def say_random(self):
         if (self.ai_window is None and not self.ai_busy and not self.ai_voice_busy
@@ -12031,9 +13196,7 @@ class Nova:
 
     def on_release(self, e=None):
         if getattr(self, "acc_edit", False):
-            if self.acc_drag:
-                self.acc_drag = None
-                self.save()
+            self.acc_drag = None
             return
         if not self.dragging:
             return
@@ -12466,6 +13629,63 @@ class Nova:
     def bump_fx(self, speed):
         if speed > 200:
             self.bump_until = time.time() + 0.35
+
+    def apply_taskbar(self):
+        """NOVA als normales App-Fenster anmelden (Taskmanager > Prozesse > Apps), ohne Knopf in der Taskleiste."""
+        if not IS_WIN:
+            return
+        try:
+            hwnd = user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()
+            user32.GetWindowLongW.restype = ctypes.c_long
+            style = user32.GetWindowLongW(hwnd, -20)             # GWL_EXSTYLE
+            if self.s.get("taskbar_show", True):
+                style = (style & ~0x00000080) | 0x00040000        # ohne TOOLWINDOW, mit APPWINDOW
+            else:
+                style = (style & ~0x00040000) | 0x00000080
+            user32.SetWindowLongW(hwnd, -20, style)
+            self.root.withdraw()                                  # Stilwechsel greift erst nach Neu-Anzeige
+            self.root.after(30, self._taskbar_back)
+        except (tk.TclError, OSError, AttributeError):
+            pass
+
+    def _taskbar_back(self):
+        try:
+            self.root.deiconify()
+            self.root.attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        self.last_tick = time.time()
+        if self.s.get("taskbar_show", True):
+            self.root.after(400, self._taskbar_hide_tab)
+
+    def _taskbar_hide_tab(self):
+        """Taskleisten-Knopf entfernen (ITaskbarList::DeleteTab); das Fenster bleibt ein App-Fenster."""
+        try:
+            class GUID(ctypes.Structure):
+                _fields_ = [("a", ctypes.c_ulong), ("b", ctypes.c_ushort), ("c", ctypes.c_ushort),
+                            ("d", ctypes.c_ubyte * 8)]
+            ole32 = ctypes.windll.ole32
+            ole32.CoInitialize(None)
+            clsid, iid, ptr = GUID(), GUID(), ctypes.c_void_p()
+            ole32.CLSIDFromString("{56FDF344-FD6D-11d0-958A-006097C9A090}", ctypes.byref(clsid))
+            ole32.CLSIDFromString("{56FDF342-FD6D-11d0-958A-006097C9A090}", ctypes.byref(iid))
+            if ole32.CoCreateInstance(ctypes.byref(clsid), None, 1, ctypes.byref(iid), ctypes.byref(ptr)) != 0:
+                return
+            vtbl = ctypes.cast(ptr, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+            proto = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p)
+            proto2 = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p)
+            hwnd = user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()
+            proto(vtbl[3])(ptr)                                   # HrInit
+            proto2(vtbl[5])(ptr, hwnd)                            # DeleteTab
+        except (OSError, AttributeError, ValueError, tk.TclError):
+            pass
+
+    def toggle_taskbar(self):
+        self.s["taskbar_show"] = not self.s.get("taskbar_show", True)
+        self.save()
+        self.apply_taskbar()
+        self.say("Ich bin jetzt im Taskmanager sichtbar." if self.s["taskbar_show"]
+                 else "Ich verstecke mich wieder vor dem Taskmanager.", 4, speak=False)
 
     def toggle_store_mode(self):
         self.store_mode = not self.store_mode
@@ -13518,20 +14738,27 @@ class Nova:
             if key not in worn or Image is None or ImageTk is None:
                 continue
             sc = (self.s["acc_pos"].get(key) or (0, 0, 1.0))[2]
-            ck = (key, round(sc, 2))
+            shiny = self.shiny_on(key)
+            ck = (key, round(sc, 2), shiny)
             cache = self.__dict__.setdefault("_shop_ph", {})
             if ck not in cache:
                 try:
                     im = Image.open(io.BytesIO(path)).convert("RGBA")
                     r = iw * sc / im.width
                     im = im.resize((max(1, int(im.width * r)), max(1, int(im.height * r))), Image.LANCZOS)
-                    cache[ck] = (self._flat_photo(im), self._flat_photo(ImageOps.mirror(im)))
+                    if shiny:
+                        cache[ck] = []
+                        for i in range(SHINY_FRAMES):
+                            f = rainbow_image(im, i * 256 // SHINY_FRAMES)
+                            cache[ck].append((self._flat_photo(f), self._flat_photo(ImageOps.mirror(f))))
+                    else:
+                        cache[ck] = (self._flat_photo(im), self._flat_photo(ImageOps.mirror(im)))
                 except (OSError, ValueError):
                     cache[ck] = None
             if not cache[ck]:
                 continue
             marks.append((key, c.create_text(0, 0, text="", tags="acc")))
-            c.create_image(cx + ix, top + iy, image=cache[ck][0], tags=("acc", "shopimg", key))
+            c.create_image(cx + ix, top + iy, image=self.shop_photo(key, sc)[0], tags=("acc", "shopimg", key))
         for key, shapes in SHOP_DRAW.items():
             if key not in worn:
                 continue
@@ -13543,6 +14770,8 @@ class Nova:
                 else:
                     make = {"p": c.create_polygon, "o": c.create_oval, "r": c.create_rectangle}[kind]
                     make(*pts, fill=fill, outline=line, width=wd, tags="acc")
+        if self.s.get("shiny_on") and marks:
+            self.shiny_recolor(c, marks)
         self.acc_ranges = []
         mirrored, walk_dx, walk_dy, lean = False, 0, 0, 0.0
         if marks and not getattr(self, "acc_edit", False) and self.art_key() is not None:
@@ -13566,8 +14795,8 @@ class Nova:
                     key = c.gettags(t)[2]
                     x, y = c.coords(t)
                     c.coords(t, 2 * cx - x, y)
-                    ck = (key, round((self.s["acc_pos"].get(key) or (0, 0, 1.0))[2], 2))
-                    c.itemconfigure(t, image=self._shop_ph[ck][1])
+                    sc2 = (self.s["acc_pos"].get(key) or (0, 0, 1.0))[2]
+                    c.itemconfigure(t, image=self.shop_photo(key, sc2)[1])
         all_ids = c.find_withtag("acc") if marks else ()
         for n, (key, mid) in enumerate(marks):
             end = marks[n + 1][1] if n + 1 < len(marks) else 1 << 60
@@ -13608,15 +14837,6 @@ class Nova:
             c.scale("acc", cx, top + 8, k, k)
         if getattr(self, "acc_phase", "worn") != "worn":
             self._acc_fx(c, marks)
-        if getattr(self, "acc_edit", False):
-            tx = c.create_text(cx, 6, anchor="n", tags="accedit",
-                               text="ANORDNEN: ziehen · Mausrad = Größe · Rechtsklick = Reset · Leerklick = fertig",
-                               fill=LIGHT, font=("Consolas", 7, "bold"), width=W - 20, justify="center")
-            bb = c.bbox(tx)
-            if bb:
-                bg = c.create_rectangle(bb[0] - 4, bb[1] - 2, bb[2] + 4, bb[3] + 2, fill=PANEL2,
-                                        outline=EDGE, tags="accedit")
-                c.tag_lower(bg, tx)
 
     def draw_ai_orb(self, top):
         if not self.ai_enabled:
@@ -14026,6 +15246,7 @@ class Nova:
         self.update_stats(dt, now)
         self.update_meltdown(now, fk)
         self.update_idle(now)
+        self.lucky_roll(now)
         self.update_timer(now)
         self.update_reminders()
         self.poll_tools(now)

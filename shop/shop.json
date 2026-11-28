@@ -18,8 +18,16 @@
   "sword": {
     "cat": "body",
     "name": "Sword",
-    "price": 50,
+    "price": 1000,
     "icon": "⚔️",
+    "rarity": "mythic",
+    "pull_only": true
+  },
+  "pirate token": {
+    "cat": "head",
+    "name": "Pirate Token",
+    "price": 1000,
+    "icon": "🏴‍☠️",
     "rarity": "mythic",
     "pull_only": true
   }
