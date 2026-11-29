@@ -73,9 +73,15 @@ Neu: Emotion "Sitzen" (statt Musik) mit eigener Fußlinie (Größe & Füße), Em
 Wurf/Schütteln/Ablegen in der Luft, Pendel um den Greifpunkt beim Schütteln.
 
 RPG (Menü > Spielen > RPG), Zelda-Gameplay im Cyberpunk-Look: Dorf mit Schieber-Laden, Oberwelt aus
-3x3 Sektoren mit Bildschirmwechsel, Netz-Gate zu Nodes (Verliesen) mit Türen, die sich im Kampf schließen,
-Schlüsseltruhe und verschlossener Bosstür. Wiederspielwert: Nach jedem Boss würfelt sich das Netz neu
-(Gate, Höhlen und Geheimversteck wechseln den Ort), 11 Implantate zur Auswahl, Node-Mutatoren
+3x3 Sektoren mit Lücken, also keine Rechteckkarte (wächst nach jedem Boss um einen Bildschirm nach rechts) mit Bildschirmwechsel, Netz-Gate zu Nodes (Verliesen) mit Türen, die sich im Kampf schließen,
+Schlüsseltruhe und verschlossener Bosstür. Implantate (Level 1-5) landen erst im Inventar. Einbauen, Ausbauen und Verbessern geht nur beim Ripper (Dorf, Außenposten), wie viele gleichzeitig laufen, begrenzt die Kapazität (jedes Implantat kostet Punkte nach Stärke, die Grenze lässt sich beim Ripper erhöhen). Taste I zeigt nur die Übersicht.
+Der Ripper arbeitet im Cyberpunk-Stil: Terminal mit Körper-Drahtmodell, Implantat-Knoten (Mouseover zeigt die Einbaustelle), Kapazitätsleiste und Einbau-Sequenz (Scan, Zielerfassung, Fortschrittsbalken mit Boot-Log, Glitch-Finale) für Einbauen, Ausbauen, Verbessern, Kaufen und mehr Kapazität; Fehlversuche zeigen ZUGRIFF VERWEIGERT.
+Je weiter ein Sektor oder Netz-Gate vom Dorf entfernt liegt, desto stärker sind Gegner, Bosse und Beute.
+Bosse sind zäher und kämpfen in 3 Phasen (der Endboss in 4): An jeder Grenze (66/33 %, Endboss 75/50/25 %) gibt es einen kurzen
+Übergang mit Druckwelle und Verstärkung, danach sind sie schneller, treffen härter und bekommen neue oder dichtere Angriffe.
+Der laufende Run (Ort, Node-Fortschritt, Schlüssel) wird laufend gespeichert und nach dem Schließen
+fortgesetzt. Fortschritt: Jeder besiegte Boss öffnet ein neues Gebiet
+im Osten der Oberwelt (die Karte geht ein Stück weiter nach rechts), 11 Implantate zur Auswahl, Node-Mutatoren
 (Überspannung, Elite-Jagd, Glaskanone, Sparprogramm), Elite-Gegner, Schwarzmarkt-Terminal, wechselndes
 Ladensortiment, 4 Node-Stile. Soundeffekte (synthetisch, über das vorhandene Effekt-System, abschaltbar
 über „Effekte" oder den Sound-Knopf im RPG). Bedienung: WASD/Pfeile, Leertaste = Klinge/Sprechen/Öffnen,
@@ -1533,16 +1539,240 @@ def parse_reminder(text, now=None):
 
 RPG_MONSTERS = ("Nano-Schleim", "Schuss-Drohne", "Glitch-Geist", "Cyber-Hund", "Firewall-Mech",
                 "Virus-Drache")
+RPG_MAX_ZONE = 9                   # so oft kann die Oberwelt nach einem Boss nach rechts wachsen
+RPG_OVER_ROWS = 3                  # Oberwelt: 3 Bildschirme hoch (der Kartograf baut später in alle Richtungen aus)
+RPG_EXT_MAX = 3                    # so oft lässt sich die Karte je Himmelsrichtung erweitern
+RPG_IMP_MAX = 5                    # höchstes Implantat-Level
+RPG_IMP_COST = (150, 350, 700, 1200)   # Credits für Level 1->2, 2->3, 3->4, 4->5
+
+
+def rpg_imp_text(key, lv):
+    """Wirkung eines Implantats auf Level lv (Level 1 = Grundwirkung, jedes Level macht es stärker)."""
+    n = lv - 1
+    blocks = 1 + (lv >= 3) + (lv >= 5)
+    return {
+        "blade": f"+{30 + 12 * n}% Schwertschaden",
+        "crit": f"{15 + 5 * n}% Chance auf {3 + 0.25 * n:g}-fachen Schaden",
+        "vamp": f"Jeder Kill heilt {3 + 2 * lv} HP",
+        "mag": f"Zieht Drops aus {65 + 25 * lv} px an",
+        "luck": f"Mehr Drops, +{50 + 15 * n}% Credits",
+        "thorn": f"Gegner nehmen {80 + 20 * n}% deines Angriffs, wenn sie dich treffen",
+        "aegis": f"Die ersten {blocks} Treffer pro Raum werden geblockt" if blocks > 1 else "Der erste Treffer pro Raum wird geblockt",
+        "emp": f"EMP-Bomben mit {70 + 10 * lv} px Reichweite (ohne Chip 58)",
+        "beam": f"Schwertstrahl schon ab {max(40, 60 - 5 * n)}% Herzen",
+        "titan": f"+{1 + lv} Herzen Maximum",
+        "servo": f"+{15 + 5 * lv}% Lauftempo",
+        "phase": f"Ausweichrolle lädt in {0.44 - 0.04 * lv:.2f} s (ohne Chip 0.80)",
+        "combo": f"Kombo-Fenster {4 + lv} s statt 3 s",
+        "exec": f"Gegner unter {20 + 3 * n}% HP sterben sofort (keine Bosse)",
+    }[key]
+
+
+
+# Kapazität: Jedes Implantat belegt Punkte nach seiner Stärke, eingebaut werden darf nur bis zur Grenze.
+RPG_IMP_POINTS = {"exec": 5, "crit": 4, "blade": 4, "titan": 4, "aegis": 3, "vamp": 3, "thorn": 3, "phase": 3,
+                  "beam": 3, "servo": 2, "combo": 2, "luck": 2, "emp": 2, "mag": 1}
+RPG_CAP_BASE = 8                   # Punkte am Anfang
+RPG_CAP_STEP = 2                   # so viel gibt jede Erweiterung beim Ripper dazu
+RPG_CAP_MAX_UP = 15                # so oft lässt sich die Grenze erhöhen
+
+
+def rpg_imp_pts(key):
+    return RPG_IMP_POINTS.get(key, 3)
+
+
+def rpg_imp_cap(ups):
+    """Punktegrenze bei ups gekauften Erweiterungen."""
+    return RPG_CAP_BASE + RPG_CAP_STEP * max(0, ups)
+
+
+def rpg_cap_cost(ups):
+    """Credits für die nächste Erweiterung (ups = schon gekaufte)."""
+    return 200 * (ups + 1)
+
+
+def rpg_imp_used(eq):
+    return sum(rpg_imp_pts(k) for k in eq)
+
+
+def rpg_dist(rx, ry, seed):
+    """Abstand eines Oberwelt-Bildschirms vom Dorf in Bildschirmen (Manhattan)."""
+    vx, vy = rpg_roles(seed)["village"]
+    return abs(rx - vx) + abs(ry - vy)
+
+
+def rpg_area_level(rx, ry, seed):
+    """Gefahrenstufe eines Sektors: wächst mit der Entfernung vom Dorf. Das Netz-Gate dort hat dieselbe Stufe."""
+    return max(1, rpg_dist(rx, ry, seed))
+
+
+def rpg_gate_index(rx):
+    """Reihenfolge der Netz-Gates: das Start-Gate ist 0, danach je neue Spalte eins."""
+    return 0 if rx < 3 else rx - 2
+
+
+def rpg_gate_cleared(rx, zone):
+    """Ein Gate ist gehackt, sobald so viele Bosse besiegt sind, wie es in der Reihenfolge vorne steht."""
+    return rpg_gate_index(rx) < zone
+
+
+_RPG_HOLES = {}
+
+
+def rpg_holes(seed):
+    """Bildschirme der Oberwelt, die es nicht gibt (Schluchten, Giftseen, Ruinenfelder). Die Karte ist so kein Rechteck.
+    Die Auswahl hängt nur vom Seed ab, nicht von der Kartenbreite, und lässt alles zusammenhängend.
+    Dorf, Gates, Läden und Höhlen bleiben immer erhalten."""
+    if seed in _RPG_HOLES:
+        return _RPG_HOLES[seed]
+    roles = set(rpg_roles(seed).values())
+    holes = set()
+    max_cols = 3 + RPG_MAX_ZONE
+    for x in range(max_cols):
+        for y in range(RPG_OVER_ROWS):
+            if (x, y) in roles or rpg_extra_role(x, y, seed):
+                continue
+            if random.Random(seed * 977 + x * 131 + y * 17 + 3).random() >= (0.3 if x < 3 else 0.4):
+                continue
+            kept = {(a, b) for a in range(x + 1) for b in range(RPG_OVER_ROWS)} - holes - {(x, y)}
+            start = next(iter(sorted(kept)))
+            seen, stack = {start}, [start]
+            while stack:
+                cx, cy = stack.pop()
+                for dx, dy in RPG_DIRS:
+                    n = (cx + dx, cy + dy)
+                    if n in kept and n not in seen:
+                        seen.add(n)
+                        stack.append(n)
+            if seen == kept:
+                holes.add((x, y))
+    _RPG_HOLES[seed] = frozenset(holes)
+    return _RPG_HOLES[seed]
+
+
+def rpg_cell_ok(x, y, seed, cols=3 + RPG_MAX_ZONE, ext=None):
+    """Gibt es an dieser Stelle einen Oberwelt-Bildschirm? ext = Erweiterungen des Kartografen (n/s/w/e)."""
+    e = ext or {}
+    if not (-e.get("w", 0) <= x < cols + e.get("e", 0) and -e.get("n", 0) <= y < RPG_OVER_ROWS + e.get("s", 0)):
+        return False
+    return (x, y) not in rpg_holes(seed)         # Löcher gibt es nur im Ursprungsgebiet
+
+
+def rpg_bounds(zone, ext=None):
+    """Grenzen der Oberwelt als (x0, x1, y0, y1), x1/y1 ausgeschlossen."""
+    e = ext or {}
+    return (-e.get("w", 0), rpg_over_cols(zone) + e.get("e", 0), -e.get("n", 0), RPG_OVER_ROWS + e.get("s", 0))
+
+
+def rpg_ext_clean(raw):
+    out = {}
+    for k in "nsew":
+        try:
+            out[k] = min(RPG_EXT_MAX, max(0, int(raw.get(k, 0)))) if isinstance(raw, dict) else 0
+        except (TypeError, ValueError, OverflowError):
+            out[k] = 0
+    return out
+
+
+def rpg_ext_cost(ext):
+    """Credits für den nächsten Bildschirm: wird mit jeder Erweiterung teurer."""
+    return 250 + 150 * sum(ext.values())
+
+
+def rpg_ext_can(seed, zone, ext, k):
+    """Lässt sich die Karte in Richtung k noch erweitern (Limit und Anschluss an einen vorhandenen Bildschirm)?"""
+    if ext[k] >= RPG_EXT_MAX:
+        return False
+    x0, x1, y0, y1 = rpg_bounds(zone, ext)
+    cols = rpg_over_cols(zone)
+    edge = ([(x0 if k == "w" else x1 - 1, y) for y in range(y0, y1)] if k in "we"
+            else [(x, y0 if k == "n" else y1 - 1) for x in range(x0, x1)])
+    return any(rpg_cell_ok(x, y, seed, cols, ext) for x, y in edge)
+
+
+RPG_REPEAT_BONUS = 2               # so viel stärker sind neu befüllte Gates als beim ersten Mal
+
+
+def rpg_gate_repeat(rx, zone, flags):
+    """Ist das Gate schon einmal gehackt? Dann füllt es sich neu: stärkere Gegner, aber keine neue Kartenspalte mehr.
+    Das allerletzte Gate (Karte voll ausgebaut) merkt sich seinen ersten Sieg im Flag 4."""
+    idx = rpg_gate_index(rx)
+    return idx < zone or (idx >= RPG_MAX_ZONE and bool(flags & 4))
+
+
+def rpg_over_cols(zone):
+    """Breite der Oberwelt in Bildschirmen: 3 am Anfang, +1 je besiegtem Boss."""
+    return 3 + max(0, min(RPG_MAX_ZONE, zone))
+
+
 RPG_KEYS = {"lvl": (1, 999, 1), "xp": (0, 10**7, 0), "gold": (0, 10**9, 0), "floor": (1, 9999, 1),
             "best": (1, 9999, 1), "wins": (0, 10**7, 0), "potions": (0, 99, 2), "wpn": (0, 5, 0),
             "arm": (0, 5, 0), "bombs": (0, 99, 0), "hearts": (0, 99, 0), "flags": (0, 65535, 0),
-            "seed": (1, 2**31 - 1, 1)}
+            "seed": (1, 2**31 - 1, 1), "zone": (0, RPG_MAX_ZONE, 0), "cap": (0, RPG_CAP_MAX_UP, 0)}
+
+def sanitize_rpg_run(raw, zone, ext=None):
+    """Prüft den gespeicherten Run (Ort, Node-Fortschritt). Alles Ungültige -> None (dann startet man im Dorf)."""
+    if not isinstance(raw, dict) or raw.get("area") not in ("over", "dun"):
+        return None
+
+    def pt(v, hi_x=2, hi_y=2):
+        a, b = int(v[0]), int(v[1])
+        if not (0 <= a <= hi_x and 0 <= b <= hi_y):
+            raise ValueError
+        return [a, b]
+
+    try:
+        ox, oy = int(raw["ox"]), int(raw["oy"])
+        bx0, bx1, by0, by1 = rpg_bounds(zone, ext)
+        if not (bx0 <= ox < bx1 and by0 <= oy < by1):
+            return None
+        x, y = float(raw["x"]), float(raw["y"])
+        if not (math.isfinite(x) and math.isfinite(y)):
+            return None
+        face = [max(-1, min(1, int(v))) for v in raw.get("face", (0, 1))][:2]
+        if len(face) != 2 or face == [0, 0]:
+            face = [0, 1]
+        offer = raw.get("offer")
+        run = {"area": raw["area"], "ox": ox, "oy": oy,
+               "x": min(RPG_PW - 20.0, max(20.0, x)), "y": min(RPG_PH - 20.0, max(20.0, y)), "face": face,
+               "skeys": min(9, max(0, int(raw.get("skeys", 0)))), "unlock": bool(raw.get("unlock")),
+               "offer": offer[:40] if isinstance(offer, str) and offer else None, "drops": []}
+        for d in (raw.get("drops") or [])[:30]:
+            if isinstance(d, dict) and d.get("k") in ("gem", "heart", "bomb", "hc"):
+                dx, dy, dv = float(d["x"]), float(d["y"]), int(d.get("v", 0))
+                life = d.get("life")
+                life = float(life) if life else None
+                if all(math.isfinite(v) for v in (dx, dy)) and 0 <= dv <= 10**7:
+                    run["drops"].append({"k": d["k"], "x": dx, "y": dy, "v": dv,
+                                         "life": min(60.0, life) if life else None})
+        if raw["area"] == "dun":
+            d = raw["dun"]
+            ret = raw["ret"]
+            run["dun"] = {
+                "f": min(RPG_KEYS["floor"][1], max(1, int(d["f"]))),
+                "seed": min(RPG_KEYS["seed"][1], max(1, int(d["seed"]))),
+                "dpos": pt(d["dpos"]),
+                "cleared": [pt(q) for q in d.get("cleared", [])],
+                "visited": [pt(q) for q in d.get("visited", [])],
+                "opened": [[str(o[0])[:20], pt(o[1])] for o in d.get("opened", [])],
+                "locks": [[pt(e[0]), pt(e[1])] for e in d.get("locks", [])],
+                "boss_done": bool(d.get("boss_done")),
+                "theme": min(len(RPG_DTHEMES) - 1, max(0, int(d.get("theme", 0)))),
+                "repeat": bool(d.get("repeat")),
+            }
+            run["ret"] = {"c": int(ret["c"]) % RPG_COLS, "r": int(ret["r"]) % RPG_ROWS,
+                          "ox": min(max(bx0, int(ret["ox"])), bx1 - 1),
+                          "oy": min(max(by0, int(ret["oy"])), by1 - 1)}
+        return run
+    except (KeyError, TypeError, ValueError, IndexError, OverflowError):
+        return None
 
 
 def default_rpg():
     return {"lvl": 1, "xp": 0, "hp": 50.0, "gold": 0, "floor": 1, "best": 1, "wins": 0,
             "potions": 2, "wpn": 0, "arm": 0, "bombs": 0, "hearts": 0, "flags": 0,
-            "seed": random.randint(1, 999999), "imp": [], "t": time.time()}
+            "seed": random.randint(1, 999999), "imp": [], "t": time.time(), "zone": 0, "run": None, "imp_lv": {}, "eq": [], "cap": 0,
+            "ext": {"n": 0, "s": 0, "w": 0, "e": 0}}
 
 
 def sanitize_rpg(raw):
@@ -1554,6 +1784,8 @@ def sanitize_rpg(raw):
             base[key] = min(hi, max(lo, int(raw.get(key, default))))
         except (TypeError, ValueError, OverflowError):
             base[key] = default
+    if "zone" not in raw:                            # alter Spielstand: ein Gebiet je schon geschafftem Boss
+        base["zone"] = min(RPG_MAX_ZONE, base["floor"] - 1)
     try:
         hp = float(raw.get("hp", base["hp"]))
         base["hp"] = hp if math.isfinite(hp) and hp > 0 else 1.0
@@ -1572,7 +1804,25 @@ def sanitize_rpg(raw):
         for i in imp:
             if isinstance(i, str) and i in RPG_IMPLANTS and i not in base["imp"]:
                 base["imp"].append(i)
+    lv = raw.get("imp_lv") if isinstance(raw.get("imp_lv"), dict) else {}
+    base["imp_lv"] = {}
+    for k in base["imp"]:
+        try:
+            base["imp_lv"][k] = min(RPG_IMP_MAX, max(1, int(lv.get(k, 1))))
+        except (TypeError, ValueError, OverflowError):
+            base["imp_lv"][k] = 1
+    cap = rpg_imp_cap(base["cap"])
+    eq = raw.get("eq")
+    want = ([k for k in dict.fromkeys(eq) if isinstance(k, str) and k in base["imp"]] if isinstance(eq, list)
+            else list(base["imp"]))                  # alter Spielstand: bisherige Implantate bleiben, soweit Punkte reichen
+    base["eq"], used = [], 0
+    for k in want:
+        if used + rpg_imp_pts(k) <= cap:
+            base["eq"].append(k)
+            used += rpg_imp_pts(k)
     base["best"] = max(base["best"], base["floor"])
+    base["ext"] = rpg_ext_clean(raw.get("ext"))
+    base["run"] = sanitize_rpg_run(raw.get("run"), base["zone"], base["ext"])
     return base
 
 
@@ -1618,12 +1868,99 @@ RPG_IMPLANTS = {
     "combo": ("Kombo-Chip", "Kombo-Fenster 5 s statt 3 s"),
     "exec": ("Exekutor", "Gegner unter 20% HP sterben sofort"),
 }
+# ---------- Ripperdoc-Terminal (Einbau-Sequenz im Cyberpunk-Stil) ----------
+RPG_RIP_W, RPG_RIP_H = 490, 176
+RPG_RIP_BG = "#07060d"
+# Einbaustelle je Implantat: (x, y) im Körperraster 100 x 150 und Name der Region
+RPG_RIP_ZONES = {
+    "crit": (45, 9, "NEURALKERN"), "exec": (55, 9, "ZIELERFASSUNG"), "luck": (50, 17, "OPTIK"),
+    "combo": (50, 31, "RÜCKENMARK"), "thorn": (31, 39, "DERMIS"), "beam": (69, 39, "SCHULTERGELENK"),
+    "aegis": (43, 50, "RIPPENPANZER"), "vamp": (57, 50, "HERZ"), "emp": (50, 66, "WIRBELSÄULE"),
+    "titan": (50, 86, "SKELETT"), "blade": (83, 66, "UNTERARM"), "mag": (17, 86, "HANDFLÄCHE"),
+    "servo": (43, 114, "OBERSCHENKEL"), "phase": (57, 138, "FUSSGELENK"),
+}
+RPG_RIP_LOGS = {
+    "install": ("> NEURALE VERBINDUNG ..... OK", "> GEWEBE BETÄUBT", "> HALTERUNG VERANKERT",
+                "> FIRMWARE WIRD GEFLASHT", "> SYNAPSEN KALIBRIERT", "> ABSTOSSUNG: 0.0%"),
+    "remove": ("> MODUL HERUNTERFAHREN", "> NERVENBAHNEN GETRENNT", "> HALTERUNG GELÖST",
+               "> MODUL EXTRAHIERT", "> GEWEBE VERSIEGELT"),
+    "upgrade": ("> FIRMWARE-PAKET GELADEN", "> SIGNATUR GEPRÜFT ..... OK", "> KERN WIRD ÜBERSCHRIEBEN",
+                "> LEISTUNG STEIGT", "> TESTLAUF BESTANDEN"),
+    "buy": ("> KREDITCHIP GEPRÜFT", "> TRANSFER LÄUFT", "> LIEFERUNG EINGETROFFEN"),
+    "cap": ("> NEURALBUS ERWEITERT", "> LASTVERTEILUNG NEU", "> KAPAZITÄT FREIGESCHALTET"),
+}
+RPG_RIP_TIMES = {      # Dauer in s: Scan, Zielen, Arbeit, Abschluss
+    "install": (0.7, 0.5, 1.6, 0.9), "remove": (0.6, 0.5, 1.3, 0.8), "upgrade": (0.3, 0.4, 1.3, 0.9),
+    "buy": (0.0, 0.3, 0.9, 0.6), "cap": (0.4, 0.0, 1.3, 0.9), "deny": (0.0, 0.0, 0.0, 0.8),
+}
+RPG_RIP_TITLE = {"install": "EINBAU", "remove": "AUSBAU", "upgrade": "FIRMWARE-UPDATE",
+                 "buy": "TRANSFER", "cap": "NEURALBUS", "deny": "ZUGRIFF VERWEIGERT"}
+RPG_RIP_DONE = {"install": "EINGEBAUT", "remove": "AUSGEBAUT", "upgrade": "UPGRADE",
+                "buy": "GEKAUFT", "cap": "ERWEITERT"}
+
+
+def rip_mix(c1, c2, t):
+    """Mischt zwei Farben (#rrggbb): t=0 gibt c1, t=1 gibt c2."""
+    t = max(0.0, min(1.0, t))
+    a = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(c2[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#%02x%02x%02x" % tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
 RPG_MUTATORS = {
     "surge": ("ÜBERSPANNUNG", "Gegner schneller, +25% Credits"),
     "elite": ("ELITE-JAGD", "In jedem Raum lauert ein Elite-Gegner"),
     "glass": ("GLASKANONE", "Du teilst und nimmst 50% mehr Schaden"),
     "lean": ("SPARPROGRAMM", "Weniger Gegner, doppelte Credits, keine Herzen"),
 }
+# Biome der Oberwelt: Die ersten 3 Spalten sind Downtown, jede neue Spalte nach einem Boss bekommt ein anderes Biom.
+# pal = Farbänderungen der Kacheln, obst = Mix der Hindernisse (T Ruine, R Schrott, W Wasser/Öl/Gift/Lava),
+# mobs = Gegner-Region (Index in RPG_REGION_MOBS), name = Anzeige beim Betreten, short = Kurzname im HUD
+RPG_BIOMES = (
+    {"name": "Neon-Stadt", "short": "Downtown", "pal": {}, "obst": "TTRRW", "mobs": None},
+    {"name": "Schrottwüste", "short": "Schrott", "obst": "RRRRTW", "mobs": 2,
+     "pal": {"g1": "#1d150c", "g2": "#241a0f", "path": "#3a2a14", "path_l": "#4d381b", "cyan": "#ffb347",
+             "mag": "#ff7a2b", "yel": "#ffe14a", "water": "#2a1a05", "water_l": "#ff9d2e", "dark": "#0d0905",
+             "roof": "#2a1d10", "wall": "#3b2a18", "metal": "#3d3228", "metal_l": "#6a5638"}},
+    {"name": "Giftmoor", "short": "Giftmoor", "obst": "WWWWTR", "mobs": 0,
+     "pal": {"g1": "#0b1a12", "g2": "#0f2118", "path": "#1c3326", "path_l": "#264530", "cyan": "#39ff7a",
+             "mag": "#b6ff2b", "yel": "#e8ff4a", "water": "#0f3a1c", "water_l": "#7dff3a", "dark": "#050d08",
+             "roof": "#10261a", "wall": "#1b3a2a", "metal": "#243a2e", "metal_l": "#3b5d48"}},
+    {"name": "Frostnetz", "short": "Frostnet", "obst": "TTWWR", "mobs": 1,
+     "pal": {"g1": "#0d1826", "g2": "#112033", "path": "#1f3550", "path_l": "#2c4b70", "cyan": "#bff4ff",
+             "mag": "#8aa8ff", "yel": "#ffffff", "water": "#123a5c", "water_l": "#d8f6ff", "dark": "#070d16",
+             "roof": "#16263d", "wall": "#223755", "metal": "#2b3a50", "metal_l": "#566f93"}},
+    {"name": "Glutzone", "short": "Glutzone", "obst": "RRWTR", "mobs": 3,
+     "pal": {"g1": "#1a0b0b", "g2": "#220f0d", "path": "#3a1810", "path_l": "#552414", "cyan": "#ff9a2e",
+             "mag": "#ff2e43", "yel": "#ffd84a", "water": "#4a0f05", "water_l": "#ff6a1a", "dark": "#0d0505",
+             "roof": "#2b0f0c", "wall": "#3f1812", "metal": "#3a2420", "metal_l": "#6d3b2e"}},
+    {"name": "Kristallhain", "short": "Kristall", "obst": "TTTWR", "mobs": 2,
+     "pal": {"g1": "#150f2b", "g2": "#1a1236", "path": "#2b2160", "path_l": "#3d2f8a", "cyan": "#7af0ff",
+             "mag": "#c66bff", "yel": "#ffffff", "water": "#2a1a66", "water_l": "#9b7bff", "dark": "#08051a",
+             "roof": "#241a4d", "wall": "#33266e", "metal": "#2d2a4f", "metal_l": "#5a54a0"}},
+)
+
+
+def rpg_biome(rx, seed, ry=None):
+    """Biom-Nummer der Oberwelt-Spalte rx: Start = 0, danach je Spalte ein anderes (Reihenfolge hängt vom Seed ab).
+    Erweiterungen im Norden/Süden (ry außerhalb der 3 Zeilen) bekommen auch in den Startspalten andere Biome."""
+    inside = ry is None or 0 <= ry < RPG_OVER_ROWS
+    if 0 <= rx < 3 and inside:
+        return 0
+    order = list(range(1, len(RPG_BIOMES)))
+    random.Random(seed * 7919 + 17).shuffle(order)
+    return order[(rx - 3 + (0 if inside else 2 * ry)) % len(order)]
+
+
+_RPG_BIOME_PALS = {}
+
+
+def rpg_biome_pal(i):
+    if i not in _RPG_BIOME_PALS:
+        _RPG_BIOME_PALS[i] = {**RPG_PAL, **RPG_BIOMES[i]["pal"]}
+    return _RPG_BIOME_PALS[i]
+
+
 def rpg_mix(a, b, t):
     """Mischt zwei Hex-Farben (t=0 -> a, t=1 -> b)."""
     pa = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
@@ -1650,19 +1987,74 @@ RPG_TYPES = {
     "bat":    {"name": "Glitch-Geist", "r": 9, "hp": 0.35, "atk": 0.8, "spd": 100, "fly": True},
     "wolf":   {"name": "Cyber-Hund", "r": 12, "hp": 1.2, "atk": 1.2, "spd": 55},
     "golem":  {"name": "Firewall-Mech", "r": 13, "hp": 1.8, "atk": 1.4, "spd": 42, "shield": True},
+    "split":  {"name": "Klon-Schleim", "r": 13, "hp": 1.1, "atk": 1.0, "spd": 70},
+    "mine":   {"name": "Proxy-Mine", "r": 9, "hp": 0.5, "atk": 2.0, "spd": 38},
+    "turret": {"name": "Geschütz-Drohne", "r": 12, "hp": 1.6, "atk": 1.0, "spd": 0},
+    "phantom": {"name": "Phantom-Prozess", "r": 10, "hp": 0.7, "atk": 1.1, "spd": 60, "fly": True},
+    # Region-Gegner (je Verlies-Stil zwei, siehe RPG_REGION_MOBS)
+    "rat":    {"name": "Kabel-Ratte", "r": 8, "hp": 0.45, "atk": 0.8, "spd": 125},
+    "orbiter": {"name": "Neon-Satellit", "r": 10, "hp": 0.8, "atk": 1.0, "spd": 70, "fly": True},
+    "kiter":  {"name": "Konzern-Agent", "r": 11, "hp": 1.1, "atk": 1.1, "spd": 62},
+    "ram":    {"name": "Panzer-Mech", "r": 14, "hp": 2.0, "atk": 1.5, "spd": 40, "shield": True},
+    "burrower": {"name": "Daten-Maulwurf", "r": 11, "hp": 1.3, "atk": 1.2, "spd": 85},
+    "marker": {"name": "Ziel-Drohne", "r": 10, "hp": 0.9, "atk": 1.1, "spd": 55, "fly": True},
+    "ember":  {"name": "Glut-Geist", "r": 11, "hp": 0.9, "atk": 1.2, "spd": 50, "fly": True},
+    "brute":  {"name": "Türsteher", "r": 14, "hp": 2.2, "atk": 1.6, "spd": 48},
+    # Region-Bosse (je Verlies-Stil einer, siehe RPG_REGION_BOSS)
+    "dj":     {"name": "DJ Overload", "r": 22, "hp": 5.5, "atk": 1.5, "spd": 70, "boss": True},
+    "ceo":    {"name": "Der Vorstand", "r": 20, "hp": 5.0, "atk": 1.6, "spd": 60, "boss": True},
+    "lich":   {"name": "Archiv-Lich", "r": 20, "hp": 5.2, "atk": 1.5, "spd": 55, "boss": True, "fly": True},
+    "demon":  {"name": "Inferno-Dämon", "r": 24, "hp": 6.5, "atk": 1.8, "spd": 52, "boss": True},
     "drache": {"name": "Virus-Drache", "r": 24, "hp": 5.0, "atk": 1.5, "spd": 60, "boss": True, "fly": True},
     "wurm":   {"name": "Kernel-Wurm", "r": 17, "hp": 4.5, "atk": 1.4, "spd": 125, "boss": True, "fly": True},
     "koloss": {"name": "ICE-Koloss", "r": 26, "hp": 6.0, "atk": 1.8, "spd": 48, "boss": True},
+    # Endboss am Dorf-Spawn (kämpft wie der Koloss, nur viel größer und zäher)
+    "prime":  {"name": "NETZ-WÄCHTER", "r": 32, "hp": 12.0, "atk": 2.0, "spd": 52, "boss": True},
 }
 RPG_BOSSES = ("drache", "wurm", "koloss")
+RPG_BOSS_HP_MULT, RPG_BOSS_ATK_MULT = 1.4, 1.12       # Bosse sind zäher und treffen härter
+RPG_BOSS_TH = {3: (0.66, 0.33), 4: (0.75, 0.5, 0.25)}  # Phasengrenzen (Anteil der Lebenspunkte)
+RPG_BOSS_SPD_STEP = 0.12                              # Tempo-Zuwachs je Phase (Wurm: 0.2)
+RPG_BOSS_PHASE_TXT = {                                # Name der Phase 2, 3 (, 4)
+    "dj": ("BASS-DROP", "FINALE"), "ceo": ("VERSTÄRKUNG", "FEINDLICHE ÜBERNAHME"),
+    "lich": ("TODESMALE", "SEELENSTURM"), "demon": ("DOPPELSPRUNG", "INFERNO"),
+    "drache": ("FEUERSTURM", "WUT DES VIRUS"), "wurm": ("TURBO", "AMOKLAUF"),
+    "koloss": ("ÜBERHITZUNG", "KERNSCHMELZE"),
+    "prime": ("PROTOKOLL ZWEI", "PROTOKOLL DREI", "LETZTES PROTOKOLL"),
+}
+RPG_BOSS_ADDS = {"dj": "rat", "ceo": "kiter", "lich": "phantom", "demon": "ember", "drache": "bat",
+                 "wurm": "orbiter", "koloss": "golem", "prime": "ram"}   # Verstärkung beim Phasenwechsel
+RPG_REGION_BOSS = ("dj", "ceo", "lich", "demon")      # gleiche Reihenfolge wie RPG_DTHEMES
 
 
-def rpg_pick_types(f, rng, n):
+def rpg_boss_kind(f, theme):
+    """Verlies Nr. f: die ersten drei und alle ungeraden Nodes ab 4 haben die klassischen Bosse, gerade Nodes ab 4 den Region-Boss."""
+    if f >= 4 and f % 2 == 0:
+        return RPG_REGION_BOSS[theme % len(RPG_REGION_BOSS)]
+    return RPG_BOSSES[(f - 1) % 3]
+
+
+# Region-Gegner je Verlies-Stil (gleiche Reihenfolge wie RPG_DTHEMES): Neon-Slums, Konzern-Turm, Datengrab, Rotlicht
+RPG_REGION_MOBS = (("rat", "orbiter"), ("kiter", "ram"), ("burrower", "marker"), ("ember", "brute"))
+
+
+def rpg_pick_types(f, rng, n, theme=None):
     pool = ["slime", "octo", "bat"]
+    if f >= 2:
+        pool.append("split")
     if f >= 3:
         pool.append("wolf")
+    if f >= 4:
+        pool.append("mine")
     if f >= 5:
         pool += ["golem", "wolf"]
+    if f >= 6:
+        pool += ["turret", "phantom"]
+    if theme is not None:                      # Verlies-Region: eigene Gegner, doppelt gewichtet
+        sig = RPG_REGION_MOBS[theme % len(RPG_REGION_MOBS)]
+        pool += [sig[0]] * 2
+        if f >= 3:
+            pool += [sig[1]] * 2
     return [rng.choice(pool) for _ in range(n)]
 
 
@@ -1693,8 +2085,10 @@ RPG_VILLAGER_LINES = (
     "Mit vollen Herzen schießt deine Klinge einen Strahl.",
     "Manche Betonblöcke sind brüchig... EMP-Bomben helfen.",
     "Kabelsalat kannst du kappen. Manchmal funkelt was darin.",
-    "Nach jedem Boss würfelt sich das Netz neu. Nichts bleibt, wo es war.",
+    "Jeder besiegte Boss öffnet einen neuen Weg nach Osten. Das Netz wächst mit dir.",
     "Implantate stapeln sich. Bau dir einen eigenen Stil.",
+    "Je weiter du dich vom Dorf entfernst, desto härter werden Gegner und Nodes. Dafür gibt es mehr Credits.",
+    "Implantate findest du bei Bossen und in Kisten. Einbauen und verbessern macht nur der Ripper, im Dorf oder in den Außenposten.",
 )
 
 
@@ -1706,14 +2100,31 @@ def rpg_roles(seed):
     return {"village": cells[0], "dungeon": cells[1], "oldman": cells[2], "secret": cells[3]}
 
 
-def rpg_gen_over(rx, ry, seed=1):
-    """Ein Oberwelt-Bildschirm (3x3 Bildschirme). Rollen und Deko hängen vom Seed ab."""
+def rpg_extra_role(rx, ry, seed):
+    """Neue Gebiete (ab Spalte 3): je Spalte ein eigenes Netz-Gate, jede zweite Spalte zusätzlich ein Außenposten-Laden."""
+    if not (0 <= rx < 3 + RPG_MAX_ZONE and 0 <= ry < RPG_OVER_ROWS):      # Erweiterungsgebiet: ab und zu ein Außenposten
+        return "outpost" if random.Random(seed * 61 + rx * 83 + ry * 47 + 11).random() < 0.18 else None
+    if rx < 3:
+        return None
+    r2 = random.Random(seed * 53 + rx * 211 + 7)
+    gy = r2.randrange(RPG_OVER_ROWS)
+    sy = (gy + r2.choice((1, 2))) % RPG_OVER_ROWS
+    if ry == gy:
+        return "dungeon"
+    if ry == sy and (rx - 3) % 2 == 0:
+        return "outpost"
+    return None
+
+
+def rpg_gen_over(rx, ry, seed=1, cols=3, ext=None):
+    """Ein Oberwelt-Bildschirm (cols x 3 Bildschirme, wächst nach Bossen). Rollen und Deko hängen vom Seed ab."""
     roles = rpg_roles(seed)
-    role = next((k for k, v in roles.items() if v == (rx, ry)), None)
+    role = next((k for k, v in roles.items() if v == (rx, ry)), None) or rpg_extra_role(rx, ry, seed)
     rng = random.Random(seed * 131 + rx * 977 + ry * 313 + 5)
-    gaps = [d for d in RPG_GAPS if 0 <= rx + d[0] < 3 and 0 <= ry + d[1] < 3]
+    gaps = [d for d in RPG_GAPS if rpg_cell_ok(rx + d[0], ry + d[1], seed, cols, ext)]
     t = rpg_blank(".", "T", gaps)
-    info = {"doors": {}, "signs": {}, "npcs": [], "enemies": True, "role": role}
+    bi = rpg_biome(rx, seed, ry)
+    info = {"doors": {}, "signs": {}, "npcs": [], "enemies": True, "role": role, "biome": bi}
     for d in gaps:                                   # Wege zu den Ausgängen
         if d[0]:
             for c in (range(0, 7) if d[0] < 0 else range(7, RPG_COLS)):
@@ -1724,7 +2135,7 @@ def rpg_gen_over(rx, ry, seed=1):
     t[4][6] = t[4][7] = ","
     if role != "village":                            # Natur (das Dorf bleibt aufgeräumt)
         for _ in range(rng.randint(5, 8)):
-            kind = rng.choice("TTRRW")
+            kind = rng.choice(RPG_BIOMES[bi]["obst"])
             w, h = rng.randint(1, 3), rng.randint(1, 2)
             c0, r0 = rng.randint(1, RPG_COLS - 1 - w), rng.randint(1, RPG_ROWS - 1 - h)
             for r in range(r0, r0 + h):
@@ -1740,18 +2151,28 @@ def rpg_gen_over(rx, ry, seed=1):
     if role == "village":                            # Startbild mit Schieber-Laden
         rpg_building(t, 2, 1, "E")
         info["doors"][(3, 2)] = "shop"
-        rpg_building(t, 9, 1)
+        rpg_building(t, 9, 1, "E")
+        info["doors"][(10, 2)] = "ripper"
         for c, r in ((1, 6), (12, 6), (1, 7)):
             t[r][c] = "B"
         t[6][4] = "s"
-        info["signs"][(4, 6)] = ("SEKTOR 0 · Schieber-Laden links oben. LEERTASTE = Klinge / Sprechen, "
+        info["signs"][(4, 6)] = ("SEKTOR 0 · Schieber-Laden links oben, Ripper rechts oben. LEERTASTE = Klinge / Sprechen, "
                                  "B = EMP-Bombe, Q = Nano-Kit.")
         info["npcs"].append({"x": 10.5 * RPG_T, "y": 6.5 * RPG_T, "name": "Straßenkind", "kind": "villager"})
         info["enemies"] = False
     elif role == "dungeon":                          # Netz-Gate
         rpg_building(t, c0, 1, "D", ch="R")
         t[2][sc] = "s"
-        info["signs"][(sc, 2)] = "NETZ-GATE · Zutritt auf eigene Gefahr. Boss am Ende, Schlüssel unterwegs."
+        lvl = rpg_area_level(rx, ry, seed)
+        again = rpg_gate_index(rx) < cols - 3
+        if again:
+            lvl += RPG_REPEAT_BONUS
+        tag = " · NEU BEFÜLLT" if again else ""
+        info["signs"][(sc, 2)] = (f"NETZ-GATE · Gefahrenstufe {lvl}{tag}. Zutritt auf eigene Gefahr. Boss am Ende, Schlüssel unterwegs." if bi == 0 else
+                                  f"NETZ-GATE {RPG_BIOMES[bi]['name'].upper()} · Gefahrenstufe {lvl}{tag}. Der Node im Stil dieser Region.")
+    elif role == "outpost":                          # Außenposten-Laden in den neuen Gebieten
+        rpg_building(t, c0, 1, "E", ch="R")
+        info["doors"][(c0 + 1, 2)] = "outpost"       # Laden und Ripper in einem
     elif role == "oldman":                           # Höhle des alten Netrunners
         rpg_building(t, c0, 1, "E", ch="R")
         info["doors"][(c0 + 1, 2)] = "oldman"
@@ -1768,13 +2189,13 @@ def rpg_gen_over(rx, ry, seed=1):
 def rpg_gen_interior(kind):
     t = rpg_blank(".", "#", ())
     t[RPG_ROWS - 1][6] = t[RPG_ROWS - 1][7] = "F"
-    if kind == "shop":
+    if kind in ("shop", "outpost"):
         for c, r in ((1, 1), (12, 1), (1, 7), (12, 7)):
             t[r][c] = "P"
     return t
 
 
-def rpg_gen_dungeon(f, seed=1):
+def rpg_gen_dungeon(f, seed=1, theme=None):
     """Verlies Nr. f: 3x3 Räume, fester Aufbau je Nummer, Boss hinter verschlossener Tür."""
     rng = random.Random(f * 7919 + 1013 + seed * 31)
     start = (1, 2)
@@ -1815,12 +2236,15 @@ def rpg_gen_dungeon(f, seed=1):
     keyroom = max(rest, key=lambda p: (rest[p], rng.random()))
     others = [p for p in rest if p != keyroom]
     bombroom = rng.choice(others) if others and rng.random() < 0.85 else None
-    return {"f": f, "seed": seed, "start": start, "boss": boss, "keyroom": keyroom, "bombroom": bombroom,
+    dun = {"f": f, "seed": seed, "start": start, "boss": boss, "keyroom": keyroom, "bombroom": bombroom,
             "bonus": rng.choice(("bombs", "imp", "terminal")),
             "mut": rng.choice((None, None, "surge", "elite", "glass", "lean")),
             "theme": rng.randrange(len(RPG_DTHEMES)),
             "edges": edges, "locks": {lock}, "cleared": set(), "visited": set(),
             "opened": set(), "boss_done": False}
+    if theme is not None:                             # Gate eines Bioms: Verlies im Stil der Region
+        dun["theme"] = theme % len(RPG_DTHEMES)
+    return dun
 
 
 RPG_PILLARS = (
@@ -3531,6 +3955,11 @@ class Nova:
     # ================= Speichern =================
     def save(self):
         """Speichert Spielstand und Optionen (atomar, mit Sicherung)."""
+        if getattr(self, "rpg_window", None) is not None:      # laufender RPG-Run wird immer mitgespeichert
+            try:
+                self.rpg_snapshot()
+            except Exception:
+                pass
         self.s["last"] = time.time()
         try:
             write_json_atomic(SAVE_FILE, self.s)
@@ -3853,8 +4282,8 @@ class Nova:
         win.attributes("-topmost", True)
         win.resizable(False, False)
         win.configure(bg=PANEL)
-        win.geometry(f"320x280+{max(0, (win.winfo_screenwidth() - 320) // 2)}"
-                     f"+{max(0, (win.winfo_screenheight() - 280) // 2)}")
+        win.geometry(f"320x325+{max(0, (win.winfo_screenwidth() - 320) // 2)}"
+                     f"+{max(0, (win.winfo_screenheight() - 325) // 2)}")
         tk.Label(win, text="🐞 Debug", bg=PANEL, fg=ACCENT,
                  font=("Consolas", 15, "bold")).pack(pady=(12, 8))
 
@@ -3880,6 +4309,16 @@ class Nova:
             self.delete_all_shinys()
             self.say(f"Debug: {count} Shiny(s) gelöscht.", 3, speak=False)
 
+        def reset_rpg():
+            if not messagebox.askyesno(
+                    "RPG zurücksetzen",
+                    "Den kompletten RPG-Spielstand löschen (Level, Credits, Implantate, Karte, Bosse, Erweiterungen)? "
+                    "Das lässt sich nicht rückgängig machen.",
+                    icon="warning", parent=win):
+                return
+            self.rpg_reset()
+            self.say("Debug: RPG-Spielstand zurückgesetzt.", 3, speak=False)
+
         def close(*_):
             self.dbg_window = None
             try:
@@ -3890,7 +4329,8 @@ class Nova:
         for label, fn in (("Alles auf 0", zero),
                           ("🗑️ Shinys löschen", delete_shinys),
                           ("✨ Glücksmoment 777", lambda: self.lucky_moment(777)),
-                          ("✨ Glücksmoment 7777", lambda: self.lucky_moment(7777))):
+                          ("✨ Glücksmoment 7777", lambda: self.lucky_moment(7777)),
+                          ("🧨 RPG-Spielstand zurücksetzen", reset_rpg)):
             tk.Button(win, text=label, command=fn, bg=PANEL2, fg=LIGHT, activebackground=ACCENT,
                       activeforeground=PANEL, relief="flat", font=("Consolas", 10, "bold"),
                       pady=5).pack(fill="x", padx=28, pady=3)
@@ -8061,13 +8501,119 @@ class Nova:
     # ================= Alltime-Spiel: RPG im Stil der alten Zelda-Spiele =================
     RPG_W, RPG_H = RPG_PW, RPG_PH
 
+    def rpg_snapshot(self):
+        """Hält den laufenden Run fest (Ort, Node-Fortschritt, Schlüssel, Drops), damit er nach Schließen oder Neustart weitergeht."""
+        g, r = getattr(self, "rpg_g", None), self.s["rpg"]
+        if not g or getattr(self, "rpg_window", None) is None or g.get("room") is None:
+            return
+        if g["over"]:                                   # Game Over läuft: der alte Ort gilt nicht mehr
+            r["run"] = None
+            return
+        T = RPG_T
+        ret = g["ret"] or {}
+        pick, now = g["pick"], time.time()
+        run = {"area": g["area"], "ox": g["ox"], "oy": g["oy"], "x": round(g["x"], 1), "y": round(g["y"], 1),
+               "face": [int(g["face"][0]), int(g["face"][1])], "skeys": g["skeys"],
+               "unlock": bool(g.get("unlock")), "offer": pick["title"] if pick else g.get("offer"),
+               "drops": [{"k": d["k"], "x": round(d["x"], 1), "y": round(d["y"], 1), "v": d["v"],
+                          "life": (max(3.0, d["life"] - (now - d["t0"])) if d["life"] else None)}
+                         for d in g["drops"][:30]]}
+        if g["area"] == "in":                           # im Laden/Höhle: beim Fortsetzen steht man vor der Tür
+            run.update(area="over", x=(ret.get("c", 7) + 0.5) * T, y=(ret.get("r", 5) + 1.5) * T,
+                       face=[0, 1], drops=[])
+        elif g["area"] == "dun":
+            dun = g["dun"]
+            run["dun"] = {"f": dun["f"], "seed": dun["seed"], "dpos": list(g["dpos"]),
+                          "cleared": [list(q) for q in dun["cleared"]], "visited": [list(q) for q in dun["visited"]],
+                          "opened": [[o[0], list(o[1])] for o in dun["opened"]],
+                          "locks": [[list(q) for q in e] for e in dun["locks"]], "boss_done": dun["boss_done"],
+                          "theme": dun["theme"], "repeat": bool(dun.get("repeat"))}
+            run["ret"] = {"c": ret.get("c", 7), "r": ret.get("r", 5), "ox": ret.get("ox", g["ox"]),
+                          "oy": ret.get("oy", g["oy"])}
+        r["run"] = run
+
+    def rpg_restore_run(self):
+        """Stellt den gespeicherten Run her (vor dem Raumaufbau). True, wenn einer da war."""
+        g, r = self.rpg_g, self.s["rpg"]
+        run = r.get("run")
+        if not run:
+            return False
+        try:
+            g.update(area=run["area"], ox=run["ox"], oy=run["oy"], x=run["x"], y=run["y"], face=tuple(run["face"]),
+                     skeys=run["skeys"], dun=None, dpos=None, ret=None)
+            cols = rpg_over_cols(r["zone"])
+            if not rpg_cell_ok(run["ox"], run["oy"], r["seed"], cols, r["ext"]) or (
+                    run["area"] == "dun" and not rpg_cell_ok(run["ret"]["ox"], run["ret"]["oy"], r["seed"], cols, r["ext"])):
+                raise ValueError                          # Standort liegt auf einem nicht mehr vorhandenen Bildschirm
+            if run["unlock"]:
+                g["unlock"] = True
+            if run["area"] == "dun":
+                d = run["dun"]
+                dun = rpg_gen_dungeon(d["f"], d["seed"], d["theme"])
+                dun["cleared"] = {tuple(q) for q in d["cleared"]}
+                dun["visited"] = {tuple(q) for q in d["visited"]}
+                dun["opened"] = {(o[0], tuple(o[1])) for o in d["opened"]}
+                dun["locks"] = {e for e in dun["locks"] if e in {frozenset(tuple(q) for q in k) for k in d["locks"]}}
+                dun["boss_done"] = d["boss_done"]
+                dun["repeat"] = bool(d.get("repeat"))
+                dpos = tuple(d["dpos"])
+                g.update(dun=dun, dpos=dpos if dpos in dun["visited"] or dpos == dun["start"] else dun["start"],
+                         ret={"kind": "dun", **run["ret"]})
+            return True
+        except (KeyError, TypeError, ValueError):
+            r["run"] = None
+            g.update(area="over", dun=None, dpos=None, ret=None, skeys=0)
+            vx, vy = rpg_roles(r["seed"])["village"]
+            g.update(ox=vx, oy=vy, x=7.0 * RPG_T, y=6.5 * RPG_T, face=(0, 1))
+            return False
+
+    def rpg_fix_spot(self):
+        """Falls der gespeicherte Standort in einer Wand oder auf einem Portal liegt: nächste freie Kachel."""
+        g, T = self.rpg_g, RPG_T
+        tiles = g["room"]["tiles"]
+
+        def bad(x, y):
+            c, r = int(x // T), int(y // T)
+            return (not (0 <= c < RPG_COLS and 0 <= r < RPG_ROWS) or tiles[r][c] in "DEF"
+                    or self.rpg_blocked(x, y, 8, "e"))
+
+        if not bad(g["x"], g["y"]):
+            return
+        spots = sorted((math.hypot((c + 0.5) * T - g["x"], (r + 0.5) * T - g["y"]), (c + 0.5) * T, (r + 0.5) * T)
+                       for r in range(1, RPG_ROWS - 1) for c in range(1, RPG_COLS - 1))
+        for _, x, y in spots:
+            if not bad(x, y):
+                g["x"], g["y"] = x, y
+                return
+
     def rpg_stats(self):
         r = self.s["rpg"]
-        return (40 + 10 * (r["lvl"] + r["hearts"]) + (20 if "titan" in r["imp"] else 0),
+        return (40 + 10 * (r["lvl"] + r["hearts"]) + (10 + 10 * self.rpg_il("titan") if "titan" in r["eq"] else 0),
                 5 + 2 * r["lvl"] + 4 * r["wpn"], 2 * r["arm"])   # HP, ATK, DEF
 
+    def rpg_area_lv(self):
+        """Gefahrenstufe dort, wo der Spieler gerade ist (Node = seine Nummer, sonst Entfernung vom Dorf)."""
+        g = self.rpg_g
+        if g["dun"]:
+            return g["dun"]["f"]
+        return rpg_area_level(g["ox"], g["oy"], self.s["rpg"]["seed"])
+
     def rpg_has(self, key):
-        return key in self.s["rpg"]["imp"]
+        """Ist das Implantat eingebaut (und damit aktiv)?"""
+        return key in self.s["rpg"]["eq"]
+
+    def rpg_lvl(self, key):
+        """Level eines Implantats im Besitz, ob eingebaut oder im Inventar (0 = nicht im Besitz)."""
+        r = self.s["rpg"]
+        return min(RPG_IMP_MAX, max(1, r["imp_lv"].get(key, 1))) if key in r["imp"] else 0
+
+    def rpg_il(self, key):
+        """Wirksames Level: nur eingebaute Implantate zählen (0 = nicht eingebaut)."""
+        return self.rpg_lvl(key) if key in self.s["rpg"]["eq"] else 0
+
+    def rpg_luck(self):
+        lv = self.rpg_il("luck")
+        return 1.5 + 0.15 * (lv - 1) if lv else 1.0
 
     def rpg_mut(self):
         dun = self.rpg_g["dun"]
@@ -8076,10 +8622,12 @@ class Nova:
     def rpg_dmg(self, base):
         """Schaden des Spielers inkl. Implantate und Mutator."""
         d = float(base)
-        if self.rpg_has("blade"):
-            d *= 1.3
-        if self.rpg_has("crit") and random.random() < 0.15:
-            d *= 3
+        lv = self.rpg_il("blade")
+        if lv:
+            d *= 1.3 + 0.12 * (lv - 1)
+        lv = self.rpg_il("crit")
+        if lv and random.random() < 0.15 + 0.05 * (lv - 1):
+            d *= 3 + 0.25 * (lv - 1)
         if self.rpg_mut() == "glass":
             d *= 1.5
         return max(1, int(d))
@@ -8142,31 +8690,50 @@ class Nova:
                 "gaps": [], "shut": False}
         g["room"] = room
         if area == "over":
-            room["tiles"], info = rpg_gen_over(g["ox"], g["oy"], r["seed"])
+            room["tiles"], info = rpg_gen_over(g["ox"], g["oy"], r["seed"], rpg_over_cols(r["zone"]), r["ext"])
             room["doors"], room["signs"] = info["doors"], info["signs"]
+            room["biome"] = bi = info["biome"]
+            room["salt"] = (g["ox"] * 31 + g["oy"] * 17 + r["seed"]) % 1000
+            last = g.get("biome_last")
+            if (last is None and bi != 0) or (last is not None and last != bi):
+                self.rpg_toast("GEBIET: " + RPG_BIOMES[bi]["name"].upper(), 2.2)
+                self.rpg_log("Neues Biom: " + RPG_BIOMES[bi]["name"])
+            g["biome_last"] = bi
             g["npcs"] = [dict(n) for n in info["npcs"]]
+            village = (g["ox"], g["oy"]) == rpg_roles(r["seed"])["village"]
+            if village and r["flags"] & 8:                       # Endboss besiegt: der Kartograf steht im Dorf
+                g["npcs"].append(self.rpg_mapper_npc())
             self.rpg_rebuild_solids()
             if info["enemies"]:
-                f = r["floor"]
-                for kind in rpg_pick_types(f, rng, rng.randint(2, 3) + (1 if f >= 6 else 0)):
-                    self.rpg_spawn(kind, f, rng, now)
+                f = rpg_area_level(g["ox"], g["oy"], r["seed"])     # weiter weg vom Dorf = stärkere Gegner
+                elite_p = min(0.4, 0.06 * max(0, f - 3))             # ab Stufe 4 immer öfter Elite-Gegner
+                for kind in rpg_pick_types(f, rng, rng.randint(2, 3) + (1 if f >= 6 else 0) + (1 if f >= 10 else 0),
+                                           RPG_BIOMES[bi]["mobs"]):
+                    self.rpg_spawn(kind, f, rng, now, elite=rng.random() < elite_p)
+            if village and r["zone"] >= RPG_MAX_ZONE and r["flags"] & 4 and not r["flags"] & 8:
+                self.rpg_spawn("prime", max(12, r["floor"] + 2), rng, now, at=(7 * T, 2.6 * T))   # Karte komplett: Endboss am Spawn
+                self.rpg_toast("ENDBOSS: NETZ-WÄCHTER", 2.8)
+                self.rpg_log("Der Netz-Wächter bewacht das Dorf. Besiege ihn!")
+                self.rpg_sfx("rpg_boss")
         elif area == "in":
             kind = g["ret"]["kind"]
             room["tiles"] = rpg_gen_interior(kind)
-            if kind == "shop":
+            if kind in ("shop", "outpost"):
                 g["npcs"].append({"x": 7 * T, "y": 1.7 * T, "name": "Schieber", "kind": "shopkeeper"})
+                if kind == "outpost":
+                    g["npcs"].append({"x": 11.6 * T, "y": 2.5 * T, "name": "Ripper", "kind": "ripper"})
                 items = ["potion", "bomb", "wpn", "arm"]
-                imp = self.rpg_shop_implant()
-                if imp:
-                    items.append("imp:" + imp)
                 for i, item in enumerate(items):
                     g["shop"].append({"x": (7 + (i - (len(items) - 1) / 2) * 2.5) * T, "y": 4 * T, "item": item})
+            elif kind == "ripper":
+                g["npcs"].append({"x": 7 * T, "y": 2.5 * T, "name": "Ripper", "kind": "ripper"})
+                g["decor"] = [("fire", 4 * T, 2.5 * T), ("fire", 10 * T, 2.5 * T)]
             elif kind == "oldman":
                 g["npcs"].append({"x": 7 * T, "y": 2.5 * T, "name": "Alter Netrunner", "kind": "oldman"})
                 g["decor"] = [("fire", 5 * T, 2.5 * T), ("fire", 9 * T, 2.5 * T)]
             else:
                 g["chests"].append({"x": 7 * T, "y": 3 * T, "open": bool(r["flags"] & 2),
-                                    "item": "gold", "amount": 120 + 20 * r["floor"], "id": "secret"})
+                                    "item": "gold", "amount": 120 + 20 * self.rpg_area_lv(), "id": "secret"})
             self.rpg_rebuild_solids()
         else:
             dun, pos = g["dun"], g["dpos"]
@@ -8178,7 +8745,7 @@ class Nova:
             if pos not in dun["cleared"]:
                 if pos == dun["boss"]:
                     at = (RPG_PW - 80 if g["x"] <= RPG_PW / 2 else 80, RPG_PH / 2)
-                    kind = RPG_BOSSES[(f - 1) % 3]
+                    kind = rpg_boss_kind(f, dun["theme"])
                     if kind != "drache":
                         at = (RPG_PW / 2, RPG_PH / 2)
                     self.rpg_spawn(kind, f, rng, now, at=at)
@@ -8188,13 +8755,14 @@ class Nova:
                     n = min(6, rng.randint(2, 3) + (f >= 4) + (f >= 9))
                     if mut == "lean":
                         n = max(1, n - 1)
-                    for i, kind in enumerate(rpg_pick_types(f, rng, n)):
+                    for i, kind in enumerate(rpg_pick_types(f, rng, n, dun["theme"])):
                         self.rpg_spawn(kind, f, rng, now, elite=(mut == "elite" and i == 0))
             if not g["mons"]:
                 dun["cleared"].add(pos)
                 self.rpg_room_rewards()
             self.rpg_rebuild_solids()
         self.rpg_place_loot()
+        self.save()                                             # jeder Raumwechsel sichert den Run
 
     def rpg_place_loot(self):
         """Selten steht in einem Außen- oder Verliesraum eine Cosmetic-Kiste."""
@@ -8237,13 +8805,13 @@ class Nova:
             g["dirty"] = True
         self.rpg_rebuild_solids()
 
-    def rpg_make_mon(self, kind, f, x, y, now, elite=False):
+    def rpg_make_mon(self, kind, f, x, y, now, elite=False, roll=True):
         base = RPG_TYPES[kind]
         hp = (18 + f * 10) * base["hp"]
         dirs = random.choice(RPG_DIRS)
         m = {"type": kind, "name": base["name"], "x": float(x), "y": float(y), "hp": hp, "max": hp,
              "r": base["r"], "boss": bool(base.get("boss")), "fly": bool(base.get("fly")),
-             "shield": bool(base.get("shield")), "atk": max(1, int((3 + f * 1.6) * base["atk"])),
+             "shield": bool(base.get("shield")), "atk": max(1, int((3 + f * 1.6) * base["atk"])), "rw": 1.0,
              "spd": base["spd"], "f": f, "dir": dirs, "cdir": dirs, "state": "idle",
              "start": now + 0.9, "next": now + random.uniform(0.9, 1.6), "until": 0.0, "cool": 0.0,
              "stun": 0.0, "flash": 0.0, "inv": 0.0, "kx": 0.0, "ky": 0.0, "ku": 0.0,
@@ -8254,11 +8822,21 @@ class Nova:
             m.update(elite=True, hp=m["hp"] * 2.2, max=m["max"] * 2.2, atk=int(m["atk"] * 1.3) + 1,
                      name="ELITE " + m["name"], r=m["r"] + 2)
         m.setdefault("elite", False)
+        if m["boss"]:
+            m["hp"] = m["max"] = hp * RPG_BOSS_HP_MULT
+            m["atk"] = max(1, int(m["atk"] * RPG_BOSS_ATK_MULT))
+            m["ph"], m["nph"] = 1, (4 if kind == "prime" else 3)
+        m["spd0"], m["atk0"] = m["spd"], m["atk"]
         if kind == "wurm":
             m["vx"], m["vy"] = random.choice((-1, 1)) * 0.7071, random.choice((-1, 1)) * 0.7071
             m["start"] = now + 1.3
-        if kind in ("drache", "koloss"):
+        if kind in ("drache", "koloss", "prime"):
             m["start"] = now + 1.3
+        if kind == "phantom":
+            m["cool"] = now + 2.0
+        if kind in ("dj", "ceo", "lich", "demon"):
+            m["start"] = now + 1.3
+            m["marks"] = []
         return m
 
     def rpg_spawn(self, kind, f, rng, now, at=None, elite=False):
@@ -8392,9 +8970,15 @@ class Nova:
             self.rpg_open_chest(o)
         elif o["kind"] == "villager":
             self.rpg_talk(o["name"], [random.choice(RPG_VILLAGER_LINES)])
+        elif o["kind"] == "mapper":
+            self.rpg_mapper(o)
         elif o["kind"] == "shopkeeper":
             self.rpg_talk(o["name"], ["Willkommen im Hinterzimmer, Choom!",
                                       "Stell dich vor eine Ware und drück die LEERTASTE. Mein Lager wechselt täglich."])
+        elif o["kind"] == "ripper":
+            self.rpg_talk(o["name"], ["Na, Choom? Chrom ist Vertrauenssache.",
+                                      "Ich baue ein, baue aus und tune auf. Zeig mal her."],
+                          after=lambda: self.rpg_imp_menu(ripper=True))
         else:
             hint = self.rpg_gate_hint()
             if not r["flags"] & 1:
@@ -8456,24 +9040,680 @@ class Nova:
         return random.Random(r["seed"] * 17 + r["floor"]).choice(pool) if pool else None
 
     def rpg_give_implant(self, key):
+        """Neues Implantat kommt ins Inventar. Eingebaut wird es erst beim Ripper."""
         r = self.s["rpg"]
         if key in r["imp"]:
             return
         r["imp"].append(key)
+        r["imp_lv"][key] = 1
         self.rpg_sfx("upgrade")
-        r["hp"] = min(r["hp"], float(self.rpg_stats()[0]))
-        self.rpg_toast(f"IMPLANTAT: {RPG_IMPLANTS[key][0]}", 2.5)
-        self.rpg_log(f"Implantat installiert: {RPG_IMPLANTS[key][0]} ({RPG_IMPLANTS[key][1]})")
+        self.rpg_toast(f"IMPLANTAT: {RPG_IMPLANTS[key][0]} (im Inventar)", 2.5)
+        self.rpg_log(f"Implantat erhalten: {RPG_IMPLANTS[key][0]} ({RPG_IMPLANTS[key][1]}). Beim Ripper einbauen!")
         self.save()
         self.rpg_refresh()
 
+    def rpg_at_ripper(self):
+        return bool(getattr(self, "rpg_imp_ripper", False))
+
+    def rpg_imp_price(self):
+        return 150 + 40 * self.s["rpg"]["floor"]
+
+    def rpg_buy_implant(self, key):
+        """Der Ripper verkauft das Implantat des Tages. Gibt (ok, Meldung) zurück."""
+        r = self.s["rpg"]
+        if not self.rpg_at_ripper():
+            return False, "Das geht nur beim Ripper."
+        if key in r["imp"]:
+            return False, "Das hast du schon."
+        cost = self.rpg_imp_price()
+        if r["gold"] < cost:
+            return False, f"Zu wenig Credits ({r['gold']}/{cost})."
+        r["gold"] -= cost
+        self.rpg_sfx("buy")
+        self.rpg_give_implant(key)
+        return True, f"{RPG_IMPLANTS[key][0]} gekauft. Jetzt noch einbauen."
+
+    def rpg_upgrade_cap(self, _key=None):
+        """Erhöht die Punktegrenze für Credits (nur beim Ripper). Gibt (ok, Meldung) zurück."""
+        r = self.s["rpg"]
+        if not self.rpg_at_ripper():
+            return False, "Das kann nur ein Ripper."
+        if r["cap"] >= RPG_CAP_MAX_UP:
+            return False, "Mehr Kapazität geht nicht."
+        cost = rpg_cap_cost(r["cap"])
+        if r["gold"] < cost:
+            return False, f"Zu wenig Credits ({r['gold']}/{cost})."
+        r["gold"] -= cost
+        r["cap"] += 1
+        self.rpg_sfx("upgrade")
+        msg = f"Kapazität erhöht: jetzt {rpg_imp_cap(r['cap'])} Punkte."
+        self.rpg_log(msg)
+        self.save()
+        self.rpg_refresh()
+        return True, msg
+
+    def rpg_toggle_imp(self, key):
+        """Ein- oder ausbauen (nur beim Ripper, kostenlos, begrenzt durch die Slots). Gibt (ok, Meldung) zurück."""
+        r = self.s["rpg"]
+        if not self.rpg_at_ripper():
+            return False, "Das kann nur ein Ripper."
+        if key not in r["imp"]:
+            return False, "Dieses Implantat hast du nicht."
+        name = RPG_IMPLANTS[key][0]
+        if key in r["eq"]:
+            r["eq"].remove(key)
+            r["hp"] = min(r["hp"], float(self.rpg_stats()[0]))
+            self.rpg_sfx("reboot")
+            msg = f"{name} ausgebaut. Es liegt im Inventar."
+        else:
+            cap, used = rpg_imp_cap(r["cap"]), rpg_imp_used(r["eq"])
+            if used + rpg_imp_pts(key) > cap:
+                return False, (f"Zu wenig Kapazität ({used}/{cap}, {name} braucht {rpg_imp_pts(key)}). "
+                               "Bau etwas aus oder erhöhe die Grenze.")
+            r["eq"].append(key)
+            self.rpg_sfx("upgrade")
+            msg = f"{name} eingebaut: {rpg_imp_text(key, self.rpg_lvl(key))}"
+        self.rpg_log(msg)
+        self.save()
+        self.rpg_refresh()
+        return True, msg
+
+    def rpg_upgrade_imp(self, key, free=False):
+        """Hebt ein Implantat um ein Level (kostet Credits und geht nur beim Ripper, außer free). Gibt (ok, Meldung) zurück."""
+        r = self.s["rpg"]
+        lv = self.rpg_lvl(key)
+        if not lv:
+            return False, "Dieses Implantat hast du nicht."
+        if lv >= RPG_IMP_MAX:
+            return False, "Schon auf Maximum."
+        cost = 0 if free else RPG_IMP_COST[lv - 1]
+        if not free:
+            if not self.rpg_at_ripper():
+                return False, "Verbessern kann nur ein Ripper."
+            if r["gold"] < cost:
+                return False, f"Zu wenig Credits ({r['gold']}/{cost})."
+        r["gold"] -= cost
+        r["imp_lv"][key] = lv + 1
+        if key == "titan" and key in r["eq"]:
+            r["hp"] = min(float(self.rpg_stats()[0]), r["hp"] + 10)
+        self.rpg_sfx("upgrade")
+        self.rpg_toast(f"{RPG_IMPLANTS[key][0]} → LEVEL {lv + 1}", 2.0)
+        self.rpg_log(f"{RPG_IMPLANTS[key][0]} auf Level {lv + 1}: {rpg_imp_text(key, lv + 1)}")
+        self.save()
+        self.rpg_refresh()
+        return True, f"{RPG_IMPLANTS[key][0]} ist jetzt Level {lv + 1}."
+
+    def rpg_imp_menu(self, ripper=False):
+        """Implantat-Menü. Mit ripper=True (beim Ripper) lässt sich einbauen, ausbauen, verbessern und kaufen.
+        Sonst (Taste I) ist es nur eine Übersicht. Das Spiel pausiert währenddessen."""
+        win = getattr(self, "rpg_imp_win", None)
+        try:
+            if win is not None and win.winfo_exists():
+                if ripper and not self.rpg_at_ripper():
+                    self.rpg_imp_menu_close()              # Übersicht läuft noch: neu öffnen, diesmal mit Ripper
+                else:
+                    win.deiconify()
+                    win.lift()
+                    return
+        except tk.TclError:
+            pass
+        if self.rpg_window is None:
+            return
+        g = self.rpg_g
+        self.rpg_imp_was_paused = g["pause"]
+        g["pause"] = True
+        g["keys"].clear()
+        self.rpg_imp_ripper = ripper
+        win = self.rpg_imp_win = NovaToplevel(self.root)
+        win.title("NOVA – Ripper" if ripper else "NOVA – Implantate")
+        win.configure(bg=PANEL)
+        try:
+            win_h = min(720, max(560, win.winfo_screenheight() - 150))
+        except tk.TclError:
+            win_h = 700
+        win.geometry(f"520x{win_h}")
+        win.protocol("WM_DELETE_WINDOW", self.rpg_imp_menu_close)
+        win.bind("<Escape>", lambda e: self.rpg_imp_menu_close())
+        ui = self.rpg_imp_ui = {}
+        ui["head"] = tk.Label(win, bg=PANEL, fg=ACCENT, font=("Consolas", 14, "bold"))
+        ui["head"].pack(pady=(10, 0))
+        ui["status"] = tk.Label(win, bg=PANEL, fg=DIM, font=("Consolas", 9), wraplength=480)
+        ui["status"].pack(pady=(2, 4))
+        ui["cv"] = tk.Canvas(win, width=RPG_RIP_W, height=RPG_RIP_H, bg=RPG_RIP_BG,
+                             highlightthickness=1, highlightbackground=EDGE)
+        ui["cv"].pack(padx=10, pady=(0, 6))
+        ui.update(anim=None, busy=False, hover=None, t_open=time.monotonic(), errs=0)
+        outer = tk.Frame(win, bg=PANEL)
+        outer.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        cv = tk.Canvas(outer, bg=PANEL, highlightthickness=0)
+        sb = tk.Scrollbar(outer, orient="vertical", command=cv.yview)
+        body = tk.Frame(cv, bg=PANEL)
+        body.bind("<Configure>", lambda e: cv.configure(scrollregion=cv.bbox("all")))
+        cv.create_window((0, 0), window=body, anchor="nw", width=470)
+        cv.configure(yscrollcommand=sb.set)
+        cv.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        win.bind("<MouseWheel>", lambda e: cv.yview_scroll(int(-e.delta / 120), "units"))
+        ui["body"] = body
+        self.rpg_imp_menu_fill()
+        self.rpg_rip_loop(ui)
+        win.focus_force()
+
+    def rpg_imp_menu_fill(self, status=None):
+        ui, r = getattr(self, "rpg_imp_ui", None), self.s["rpg"]
+        if not ui:
+            return
+        rip = self.rpg_at_ripper()
+        cap, used = rpg_imp_cap(r["cap"]), rpg_imp_used(r["eq"])
+        try:
+            ui["head"].config(text=f"◈ {'RIPPER' if rip else 'IMPLANTATE'} · {r['gold']} Credits · Kapazität {used}/{cap}")
+            if status is not None:
+                ui["status"].config(text=status)
+            elif not ui["status"].cget("text"):
+                ui["status"].config(text="Ein- und ausbauen ist gratis, Verbessern und mehr Kapazität kosten Credits. Alles bleibt dauerhaft."
+                                    if rip else "Nur Übersicht. Einbauen, ausbauen und verbessern geht nur bei einem Ripper "
+                                                "(im Dorf oder in den Außenposten). Neue Implantate sind erst mal aus.")
+            body = ui["body"]
+            for w in body.winfo_children():
+                w.destroy()
+            if not r["imp"]:
+                tk.Label(body, text="Noch keine Implantate.\nBosse, Kisten und Terminals liefern welche.",
+                         bg=PANEL, fg=LIGHT, font=("Consolas", 10), justify="left").pack(pady=20, padx=8)
+            hover_rows = []
+            for key in r["imp"]:
+                lv = self.rpg_lvl(key)
+                on = key in r["eq"]
+                row = tk.Frame(body, bg=PANEL2)
+                row.pack(fill="x", pady=3)
+                hover_rows.append((row, key))
+                tk.Frame(row, bg=RPG_PAL["cyan"] if on else EDGE, width=4).pack(side="left", fill="y")
+                left = tk.Frame(row, bg=PANEL2)
+                left.pack(side="left", fill="x", expand=True, padx=8, pady=6)
+                tk.Label(left, text=f"{'▣' if on else '□'} {RPG_IMPLANTS[key][0]} ◆{rpg_imp_pts(key)}  " + "▰" * lv + "▱" * (RPG_IMP_MAX - lv),
+                         bg=PANEL2, fg=RPG_PAL["cyan"] if on else DIM, font=("Consolas", 10, "bold"), anchor="w").pack(fill="x")
+                tk.Label(left, text=("EINGEBAUT · " if on else "INVENTAR (aus) · ") + rpg_imp_text(key, lv),
+                         bg=PANEL2, fg=LIGHT if on else DIM, font=("Consolas", 8),
+                         anchor="w", justify="left", wraplength=280).pack(fill="x")
+                if lv < RPG_IMP_MAX:
+                    tk.Label(left, text="Next: " + rpg_imp_text(key, lv + 1), bg=PANEL2, fg=DIM,
+                             font=("Consolas", 8), anchor="w", justify="left", wraplength=280).pack(fill="x")
+                if not rip:
+                    continue
+                right = tk.Frame(row, bg=PANEL2)
+                right.pack(side="right", padx=8, pady=6)
+                free_slot = on or used + rpg_imp_pts(key) <= cap
+                tk.Button(right, text="AUSBAUEN" if on else "EINBAUEN", relief="flat",
+                          bg=ACCENT if free_slot else PANEL, fg=PANEL if free_slot else DIM,
+                          font=("Consolas", 9, "bold"), width=10, takefocus=0,
+                          command=lambda k=key: self.rpg_imp_menu_act(self.rpg_toggle_imp, k)).pack(pady=(0, 3))
+                if lv < RPG_IMP_MAX:
+                    cost = RPG_IMP_COST[lv - 1]
+                    can = r["gold"] >= cost
+                    tk.Button(right, text=f"⬆ {cost}", relief="flat", bg=ACCENT if can else PANEL,
+                              fg=PANEL if can else DIM, font=("Consolas", 9, "bold"), width=10, takefocus=0,
+                              command=lambda k=key: self.rpg_imp_menu_act(self.rpg_upgrade_imp, k)).pack()
+                else:
+                    tk.Label(right, text="MAX", bg=PANEL2, fg=ACCENT, font=("Consolas", 9, "bold"), width=10).pack()
+            for rw, hk in hover_rows:
+                self.rpg_imp_bind_hover(rw, hk)
+            if rip:
+                ups = r["cap"]
+                box = tk.Frame(body, bg=PANEL2)
+                box.pack(fill="x", pady=(10, 3))
+                left = tk.Frame(box, bg=PANEL2)
+                left.pack(side="left", fill="x", expand=True, padx=8, pady=6)
+                tk.Label(left, text=(f"KAPAZITÄT {cap}  ▶  {cap + RPG_CAP_STEP}" if ups < RPG_CAP_MAX_UP else f"KAPAZITÄT {cap} (MAX)"), bg=PANEL2, fg=ACCENT,
+                         font=("Consolas", 10, "bold"), anchor="w").pack(fill="x")
+                if ups < RPG_CAP_MAX_UP:
+                    tk.Label(left, text=f"+{RPG_CAP_STEP} Punkte: mehr oder stärkere Implantate gleichzeitig.",
+                             bg=PANEL2, fg=LIGHT, font=("Consolas", 8), anchor="w", justify="left", wraplength=280).pack(fill="x")
+                    cc = rpg_cap_cost(ups)
+                    can = r["gold"] >= cc
+                    tk.Button(box, text=f"⬆ {cc}", relief="flat", bg=ACCENT if can else PANEL, fg=PANEL if can else DIM,
+                              font=("Consolas", 9, "bold"), width=12, takefocus=0,
+                              command=lambda: self.rpg_imp_menu_act(self.rpg_upgrade_cap, None)).pack(side="right", padx=8, pady=8)
+                else:
+                    tk.Label(box, text="MAX", bg=PANEL2, fg=ACCENT, font=("Consolas", 9, "bold"), width=12).pack(side="right", padx=8)
+                offer = self.rpg_shop_implant()
+                if offer:
+                    cost = self.rpg_imp_price()
+                    can = r["gold"] >= cost
+                    box = tk.Frame(body, bg=PANEL2)
+                    box.pack(fill="x", pady=(10, 3))
+                    left = tk.Frame(box, bg=PANEL2)
+                    left.pack(side="left", fill="x", expand=True, padx=8, pady=6)
+                    tk.Label(left, text=f"ANGEBOT: {RPG_IMPLANTS[offer][0]} [{rpg_imp_pts(offer)} Pt]", bg=PANEL2, fg=RPG_PAL["yel"],
+                             font=("Consolas", 10, "bold"), anchor="w").pack(fill="x")
+                    tk.Label(left, text=rpg_imp_text(offer, 1), bg=PANEL2, fg=LIGHT, font=("Consolas", 8),
+                             anchor="w", justify="left", wraplength=280).pack(fill="x")
+                    tk.Button(box, text=f"KAUFEN {cost}", relief="flat", bg=ACCENT if can else PANEL,
+                              fg=PANEL if can else DIM, font=("Consolas", 9, "bold"), width=12, takefocus=0,
+                              command=lambda k=offer: self.rpg_imp_menu_act(self.rpg_buy_implant, k)).pack(side="right", padx=8, pady=8)
+            missing = len(RPG_IMPLANTS) - len(r["imp"])
+            if missing:
+                tk.Label(body, text=f"{missing} weitere Implantate noch nicht gefunden.", bg=PANEL, fg=DIM,
+                         font=("Consolas", 8)).pack(pady=8)
+        except tk.TclError:
+            pass
+
+    def rpg_imp_bind_hover(self, widget, key):
+        """Mouseover auf einer Zeile hebt die Einbaustelle im Terminal hervor."""
+        def on_enter(_e=None, k=key):
+            ui = getattr(self, "rpg_imp_ui", None)
+            if ui is not None:
+                ui["hover"] = k
+        widget.bind("<Enter>", on_enter, add="+")
+        for child in widget.winfo_children():
+            self.rpg_imp_bind_hover(child, key)
+
+    def rpg_imp_precheck(self, kind, key):
+        """Fehlertext, wenn die Aktion sowieso scheitern würde (dann gibt es keine lange Sequenz), sonst None."""
+        r = self.s["rpg"]
+        if not self.rpg_at_ripper():
+            return "Das kann nur ein Ripper."
+        if kind in ("install", "remove"):
+            if key not in r["imp"]:
+                return "Dieses Implantat hast du nicht."
+            if kind == "install":
+                cap, used = rpg_imp_cap(r["cap"]), rpg_imp_used(r["eq"])
+                if used + rpg_imp_pts(key) > cap:
+                    return (f"Zu wenig Kapazität ({used}/{cap}, {RPG_IMPLANTS[key][0]} braucht {rpg_imp_pts(key)}). "
+                            "Bau etwas aus oder erhöhe die Grenze.")
+        elif kind == "upgrade":
+            lv = self.rpg_lvl(key)
+            if not lv:
+                return "Dieses Implantat hast du nicht."
+            if lv >= RPG_IMP_MAX:
+                return "Schon auf Maximum."
+            if r["gold"] < RPG_IMP_COST[lv - 1]:
+                return f"Zu wenig Credits ({r['gold']}/{RPG_IMP_COST[lv - 1]})."
+        elif kind == "cap":
+            if r["cap"] >= RPG_CAP_MAX_UP:
+                return "Mehr Kapazität geht nicht."
+            if r["gold"] < rpg_cap_cost(r["cap"]):
+                return f"Zu wenig Credits ({r['gold']}/{rpg_cap_cost(r['cap'])})."
+        elif kind == "buy":
+            if key in r["imp"]:
+                return "Das hast du schon."
+            if r["gold"] < self.rpg_imp_price():
+                return f"Zu wenig Credits ({r['gold']}/{self.rpg_imp_price()})."
+        return None
+
+    def rpg_imp_menu_act(self, fn, key):
+        """Startet die Ripper-Sequenz. Die eigentliche Aktion läuft erst am Ende der Arbeitsphase."""
+        ui = getattr(self, "rpg_imp_ui", None)
+        if not ui or ui.get("busy"):
+            return
+        r = self.s["rpg"]
+        if fn == self.rpg_toggle_imp:
+            kind = "remove" if key in r["eq"] else "install"
+        elif fn == self.rpg_upgrade_imp:
+            kind = "upgrade"
+        elif fn == self.rpg_upgrade_cap:
+            kind = "cap"
+        elif fn == self.rpg_buy_implant:
+            kind = "buy"
+        else:
+            kind = None
+        if kind is None:
+            ok, msg = fn(key)
+            self.rpg_imp_menu_fill(msg)
+            return
+        now = time.monotonic()
+        err = self.rpg_imp_precheck(kind, key)
+        tm = RPG_RIP_TIMES["deny" if err else kind]
+        anim = {"kind": "deny" if err else kind, "key": key, "fn": None if err else fn, "t0": now,
+                "b": (tm[0], tm[0] + tm[1], tm[0] + tm[1] + tm[2], sum(tm)),
+                "ran": bool(err), "ok": not err, "msg": err or "", "segs": 0,
+                "lv": self.rpg_lvl(key) if key in RPG_IMPLANTS else 0}
+        if err:
+            if key in RPG_IMPLANTS:
+                ui["hover"] = key
+            self.rpg_sfx("rpg_locked")
+            anim["ok"] = False
+            self.rpg_imp_menu_fill(err)
+        else:
+            ui["busy"] = True
+            self.rpg_sfx("rpg_blip")
+            try:
+                ui["status"].config(text="Ripper arbeitet … nicht bewegen, Choom.")
+            except tk.TclError:
+                pass
+        ui["anim"] = anim
+
+    def rpg_rip_loop(self, ui):
+        """Animationsschleife des Terminals (~30 FPS). Endet von selbst, wenn das Fenster zu ist."""
+        if getattr(self, "rpg_imp_ui", None) is not ui:
+            return
+        try:
+            self.rpg_rip_draw(ui)
+        except tk.TclError:
+            return
+        except Exception:
+            try:
+                with open(ERROR_LOG, "a", encoding="utf-8") as log:
+                    log.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} Ripper-Terminal ---\n")
+                    log.write(traceback.format_exc() + "\n")
+            except OSError:
+                pass
+            ui["anim"], ui["busy"] = None, False
+            ui["errs"] = ui.get("errs", 0) + 1
+            if ui["errs"] > 3:
+                return
+        try:
+            self.root.after(33, lambda: self.rpg_rip_loop(ui))
+        except tk.TclError:
+            pass
+
+    def rpg_rip_figure(self, ui):
+        """RPG-Figur von vorn (Bild "rpg_down", sonst "rpg"/"rpg_up") fürs Terminal als (PhotoImage, Breite, Höhe).
+        None = gezeichnete Standard-Spielfigur aus dem RPG."""
+        if "fig" in ui:
+            return ui["fig"]
+        ui["fig"] = None
+        try:
+            srcs = getattr(self, "emotion_sources", {})
+            src = next((srcs[k] for k in ("rpg_down", "rpg", "rpg_up") if k in srcs), None)
+            if src is not None and Image is not None and ImageTk is not None:
+                h = 150
+                w = max(20, int(src.width * h / src.height))
+                if w > 150:
+                    w = 150
+                    h = max(20, int(src.height * w / src.width))
+                im = src.resize((w, h), getattr(Image, "Resampling", Image).LANCZOS)
+                ui["fig"] = (ImageTk.PhotoImage(im), w, h)
+        except Exception:
+            ui["fig"] = None
+        return ui["fig"]
+
+    def rpg_rip_hero(self, cv, cx, base, k, tt):
+        """Standard-Spielfigur des RPG (wie rpg_draw_player, Blick nach unten) vergrößert fürs Terminal.
+        Einheiten wie im Spiel: Füße bei y=12, Haarspitze bei y=-18."""
+        P = RPG_PAL
+        bob = math.sin(tt * 3) * 0.35
+
+        def R(a, b, d, e, fill):
+            cv.create_rectangle(cx + a * k, base + (b - 12 + bob) * k, cx + d * k, base + (e - 12 + bob) * k,
+                                fill=fill, outline="", tags="fg")
+
+        R(-6, 8, -1, 12, "#0a0912"); R(1, 8, 6, 12, "#0a0912")
+        R(-7, -2, 7, 9, "#1c1a2e"); R(-7, 3, 7, 5, P["cyan"]); R(-1, -2, 1, 9, P["mag"])
+        R(-9, 0, -7, 7, "#2d2a4a"); R(7, 0, 9, 7, "#2d2a4a")
+        R(-7, -12, 7, 0, "#d9b79a")
+        R(-8, -15, 8, -8, P["mag"]); R(-2, -18, 2, -14, P["mag"])
+        R(-6, -8, 6, -4, P["cyan"])
+
+    def rpg_rip_draw(self, ui):
+        """Ripperdoc-Terminal: links Körper-Drahtmodell mit Implantat-Knoten, rechts die Anzeige.
+        Ohne Auftrag Bereitschaftsbild, sonst Scan -> Zielerfassung -> Einbau -> Abschluss mit Glitch."""
+        cv, r, now = ui["cv"], self.s["rpg"], time.monotonic()
+        Wc, Hc, BG = RPG_RIP_W, RPG_RIP_H, RPG_RIP_BG
+        CY, MG, YL, GR = RPG_PAL["cyan"], RPG_PAL["mag"], RPG_PAL["yel"], RPG_PAL["grn"]
+        tt = now - ui["t_open"]
+        an = ui["anim"]
+        phase, p, prog, kind, key = "idle", 0.0, 0.0, None, None
+        if an:
+            kind, key = an["kind"], an["key"]
+            b, t = an["b"], now - an["t0"]
+            if t >= b[2] and not an["ran"]:
+                an["ran"] = True
+                if an["fn"] is not None:
+                    an["ok"], an["msg"] = an["fn"](an["key"])
+                    self.rpg_imp_menu_fill(an["msg"])
+            if t >= b[3]:
+                ui["anim"], ui["busy"] = None, False
+                an, kind, key = None, None, None
+            elif t < b[0]:
+                phase, p = "scan", t / b[0]
+            elif t < b[1]:
+                phase, p = "target", (t - b[0]) / (b[1] - b[0])
+            elif t < b[2]:
+                phase, p = "work", (t - b[1]) / (b[2] - b[1])
+                prog = p
+            else:
+                phase, p, prog = "done", (t - b[2]) / (b[3] - b[2]), 1.0
+        bad = bool(an) and (kind == "deny" or (phase == "done" and not an["ok"]))
+        col = ACCENT if (bad or kind == "remove") else CY
+        zx, zy, region = RPG_RIP_ZONES.get(key, (50, 62, "NEURALBUS"))
+        fig = self.rpg_rip_figure(ui)          # RPG-Figur von vorn (Bild) oder None (Standardfigur)
+        fw, fh = (fig[1], fig[2]) if fig else (120, 150)
+        fx0, fy0 = 88 - fw / 2, 13.0
+        gy_pts, gf_pts = (0, 25, 34, 92, 150), (0.0, 0.58, 0.62, 0.9, 1.0)
+
+        def P(x, y):
+            if fig:
+                yf = y / 150
+            else:                              # Proportionen der Standardfigur (großer Kopf, kurze Beine)
+                yf = gf_pts[-1]
+                for i in range(len(gy_pts) - 1):
+                    if y <= gy_pts[i + 1]:
+                        yf = gf_pts[i] + (gf_pts[i + 1] - gf_pts[i]) * (y - gy_pts[i]) / (gy_pts[i + 1] - gy_pts[i])
+                        break
+            return fx0 + x / 100 * fw, fy0 + yf * fh
+
+        cv.delete("all")
+        # --- Hintergrund: Scanlines, Raster, wandernde Zeile
+        cv.create_rectangle(0, 0, Wc, Hc, fill=BG, outline="")
+        for y in range(0, Hc, 4):
+            cv.create_line(0, y, Wc, y, fill="#0c0a17")
+        for x in range(0, Wc, 28):
+            cv.create_line(x, 0, x, Hc, fill="#0a0914")
+        by = (tt * 40) % (Hc + 40) - 20
+        cv.create_rectangle(0, by, Wc, by + 14, fill="#0b0a18", outline="")
+        cv.create_line(180, 10, 180, Hc - 10, fill=EDGE)
+        # --- Plattform und Figur
+        pad = rip_mix(col, BG, 0.5)
+        cv.create_oval(88 - 52, fy0 + fh - 7, 88 + 52, fy0 + fh + 7, outline=pad)
+        cv.create_oval(88 - 38, fy0 + fh - 4, 88 + 38, fy0 + fh + 4, outline=rip_mix(col, BG, 0.7))
+        if not (phase == "work" and random.random() < 0.22):         # beim Einbau flackert die Figur
+            if fig:
+                cv.create_image(88, fy0 + fh, image=fig[0], anchor="s", tags="fg")
+            else:
+                self.rpg_rip_hero(cv, 88, fy0 + fh, fh / 30.0, tt)
+        # --- Implantat-Knoten (eingebaute leuchten magenta)
+        for i, k in enumerate(r["eq"]):
+            z = RPG_RIP_ZONES.get(k)
+            if z is None or (an and k == key and kind == "install" and phase != "done"):
+                continue
+            px, py = P(z[0], z[1])
+            rad = 3.0 + 0.8 * math.sin(tt * 4 + i)
+            cv.create_oval(px - rad - 4, py - rad - 4, px + rad + 4, py + rad + 4,
+                           fill=rip_mix(MG, BG, 0.8), outline="", tags="fg")
+            cv.create_oval(px - rad, py - rad, px + rad, py + rad, fill=MG, outline="", tags="fg")
+        hv = ui["hover"] if ui["hover"] in RPG_RIP_ZONES else None
+        if hv and not an:
+            px, py = P(RPG_RIP_ZONES[hv][0], RPG_RIP_ZONES[hv][1])
+            rr = 9 + 1.5 * math.sin(tt * 6)
+            cv.create_oval(px - rr, py - rr, px + rr, py + rr, outline=YL, width=1, tags="fg")
+        cx, cy = P(zx, zy)
+        # --- Scan-Strahl
+        if phase == "scan":
+            sy = fy0 + p * fh
+            for i in range(1, 5):
+                cv.create_line(12, sy - i * 2, 168, sy - i * 2, fill=rip_mix(col, BG, 0.3 + 0.15 * i))
+            cv.create_line(12, sy, 168, sy, fill=col, width=2)
+        # --- Zielerfassung, Funken, Glitch
+        if phase in ("target", "work", "done") and kind != "deny":
+            if phase == "target":
+                sz = 8 + (1 - p) ** 3 * 34
+                lead = cx + sz + 2 + (178 - cx - sz - 2) * p
+            else:
+                sz, lead = 8 + 1.5 * math.sin(tt * 14), 178
+            if phase != "done" or p < 0.5:
+                for sx in (-1, 1):
+                    for sy_ in (-1, 1):
+                        ax, ay = cx + sx * sz, cy + sy_ * sz
+                        cv.create_line(ax, ay, ax - sx * 5, ay, fill=YL, width=2, tags="fg")
+                        cv.create_line(ax, ay, ax, ay - sy_ * 5, fill=YL, width=2, tags="fg")
+                cv.create_line(cx + sz + 2, cy, lead, cy, fill=YL, tags="fg")
+                cv.create_rectangle(lead - 2, cy - 2, lead + 2, cy + 2, fill=YL, outline="", tags="fg")
+        if phase == "work":
+            for _ in range(7):
+                a = random.uniform(0, 6.283)
+                d1 = random.uniform(3, 9)
+                d2 = d1 + random.uniform(3, 12)
+                cv.create_line(cx + math.cos(a) * d1, cy + math.sin(a) * d1,
+                               cx + math.cos(a) * d2, cy + math.sin(a) * d2,
+                               fill=random.choice((CY, MG, YL, LIGHT)), tags="fg")
+            if random.random() < 0.5:
+                gy = random.uniform(fy0, fy0 + fh)
+                gx = fx0 + random.uniform(10, 40)
+                cv.create_rectangle(gx, gy, gx + random.uniform(20, 60), gy + random.randint(1, 3),
+                                    fill=random.choice((MG, CY)), outline="", tags="fg")
+            if random.random() < 0.6:
+                cv.move("fg", random.choice((-1, 0, 1)), random.choice((-1, 0, 1)))
+        if kind == "deny":
+            for sx in (-1, 1):
+                cv.create_line(cx - 9, cy - 9 * sx, cx + 9, cy + 9 * sx, fill=ACCENT, width=3)
+            for _ in range(3):
+                gy = random.uniform(fy0, fy0 + fh)
+                cv.create_rectangle(12, gy, random.uniform(60, 168), gy + random.randint(1, 3),
+                                    fill=ACCENT, outline="")
+
+        # --- Rechte Anzeige
+        X0, PW = 196, 282
+
+        def txt(x, y, s, c, size=9, bold=False, anchor="nw", width=0):
+            cv.create_text(x, y, text=s, fill=c, anchor=anchor, width=width,
+                           font=("Consolas", size, "bold" if bold else "normal"))
+
+        def bar(y, frac, c, n=20, h=10):
+            sw = (PW - (n - 1) * 2) / n
+            for i in range(n):
+                x = X0 + i * (sw + 2)
+                cv.create_rectangle(x, y, x + sw, y + h, fill=c if i < frac * n else "#1a1630", outline="")
+
+        name = RPG_IMPLANTS[key][0] if key in RPG_IMPLANTS else "KAPAZITÄT"
+        cursor = "_" if int(tt * 2) % 2 == 0 else " "
+        if not an:
+            txt(X0, 12, "RIPPERDOC // TERMINAL", ACCENT, 10, True)
+            txt(Wc - 14, 13, "● ONLINE" if int(tt) % 4 else "○ ONLINE", GR, 8, anchor="ne")
+            cap, used = rpg_imp_cap(r["cap"]), rpg_imp_used(r["eq"])
+            hvi = hv if hv in r["imp"] else None
+            pts = rpg_imp_pts(hvi) if hvi and hvi not in r["eq"] else 0
+            # Kapazität wie in Cyberpunk: große Zahl, freie Punkte, Blockbalken (ein Block je Implantat)
+            txt(X0, 28, "KAPAZITÄT", DIM, 8)
+            txt(X0 + PW, 28, f"CREDITS {r['gold']}", YL, 9, True, anchor="ne")
+            big = f"{used:02d}"
+            txt(X0, 38, big, YL if used <= cap else ACCENT, 20, True)
+            txt(X0 + len(big) * 16 + 6, 52, f"/ {cap}", LIGHT, 11, True)
+            txt(X0 + PW, 52, f"FREI {max(0, cap - used)}", CY, 9, True, anchor="ne")
+            unit = (PW - 2 * (cap - 1)) / cap
+            by0, by1 = 74, 90
+
+            def sx(i):
+                return X0 + i * (unit + 2)
+
+            for i in range(cap):                                   # leere Plätze
+                cv.create_rectangle(sx(i), by0, sx(i) + unit, by1, fill="#120f1f", outline="#2a2442")
+            s = 0
+            for k in r["eq"]:
+                n = rpg_imp_pts(k)
+                if s >= cap:
+                    break
+                x0, x1 = sx(s), sx(min(cap, s + n) - 1) + unit
+                c = YL if hvi == k else col
+                cv.create_rectangle(x0, by0, x1, by1, fill=rip_mix(c, BG, 0.35), outline=c)
+                cv.create_rectangle(x0, by0, x1, by0 + 3, fill=c, outline="")
+                if x1 - x0 >= 22:
+                    cv.create_text((x0 + x1) / 2, by1 - 6, text=RPG_IMPLANTS[k][0][:3].upper(), fill=LIGHT,
+                                   font=("Consolas", 7, "bold"))
+                s += n
+            if pts and used < cap:                                 # Vorschau: passt es noch rein?
+                c = YL if used + pts <= cap else ACCENT
+                cv.create_rectangle(sx(used), by0 - 2, sx(min(cap, used + pts) - 1) + unit, by1 + 2,
+                                    outline=c, width=2 if int(tt * 4) % 2 == 0 else 1)
+            txt(X0, 96, f"IMPLANTATE {len(r['eq'])}/{len(r['imp'])} AKTIV", DIM, 8)
+            if hvi:
+                lv = self.rpg_lvl(hvi)
+                on = hvi in r["eq"]
+                txt(X0, 110, f"{RPG_IMPLANTS[hvi][0]}  LV{lv}  ◆{rpg_imp_pts(hvi)}", MG, 10, True)
+                txt(X0, 126, f"ZONE: {RPG_RIP_ZONES[hvi][2]} · {'EINGEBAUT' if on else 'IM INVENTAR'}", CY)
+                txt(X0, 142, rpg_imp_text(hvi, lv), LIGHT, 8, width=PW)
+            else:
+                txt(X0, 114, "> BEREIT" + cursor, MG, 10, True)
+                txt(X0, 132, "Maus über ein Implantat = Einbaustelle zeigen.", DIM, 8, width=PW)
+        else:
+            txt(X0, 12, f"RIPPERDOC // {RPG_RIP_TITLE[kind]}", ACCENT, 10, True)
+            if kind == "deny":
+                txt(X0, 44, name, MG, 10, True)
+                txt(X0, 62, an["msg"], LIGHT, 9, width=PW)
+            else:
+                txt(X0, 32, name + (f"   LV{an['lv']} ▶ LV{an['lv'] + 1}" if kind == "upgrade" else ""), MG, 10, True)
+                txt(X0, 48, f"ZONE: {region}", CY)
+            if phase == "scan":
+                txt(X0, 70, "> BIOSCAN " + "▮" * int(p * 14), LIGHT)
+                txt(X0, 86, f"> PULS {random.randint(88, 112)} BPM   NEURO {random.randint(70, 99)}%", DIM)
+            elif phase == "target":
+                txt(X0, 70, "> ZIEL ERFASST" + "." * (1 + int(p * 6) % 4), LIGHT)
+                txt(X0, 86, f"> ABSTAND {max(0.0, 3.2 * (1 - p)):.1f} MM", DIM)
+            elif phase == "work":
+                logs = RPG_RIP_LOGS[kind]
+                n = len(logs)
+                shown = [lg for i, lg in enumerate(logs) if prog >= i / (n + 0.5)][-4:]
+                for i, lg in enumerate(shown):
+                    last = i == len(shown) - 1
+                    txt(X0, 70 + i * 14, lg + (cursor if last else ""), YL if last else LIGHT)
+                segs = int(prog * 20)
+                if segs > an["segs"]:
+                    an["segs"] = segs
+                    self.rpg_sfx("tick")
+                txt(X0 + PW, 130, f"{int(prog * 100)}%", YL, 10, True, anchor="ne")
+            if phase in ("work", "done") and kind != "deny":
+                bar(146, 1.0 if phase == "done" else prog, ACCENT if bad else col)
+            if phase == "done" and kind != "deny":
+                word = "FEHLGESCHLAGEN" if bad else RPG_RIP_DONE[kind]
+                bx, byy = X0 + PW // 2, 94
+                jit = 2 if p < 0.45 else 0
+                if jit:
+                    cv.create_text(bx - random.randint(1, 3), byy + random.randint(-1, 1), text=word, fill=MG,
+                                   font=("Consolas", 19, "bold"))
+                    cv.create_text(bx + random.randint(1, 3), byy + random.randint(-1, 1), text=word, fill=CY,
+                                   font=("Consolas", 19, "bold"))
+                cv.create_text(bx, byy, text=word, fill=ACCENT if bad else LIGHT, font=("Consolas", 19, "bold"))
+                txt(bx, 116, an["msg"], LIGHT, 8, anchor="n", width=PW)
+        # --- Rahmen-Ecken, Blitz beim Abschluss
+        for x, y, sx, sy_ in ((3, 3, 1, 1), (Wc - 3, 3, -1, 1), (3, Hc - 3, 1, -1), (Wc - 3, Hc - 3, -1, -1)):
+            cv.create_line(x, y + sy_ * 14, x, y, x + sx * 14, y, fill=ACCENT, width=2)
+        if phase == "done" and p < 0.24:
+            cv.create_rectangle(0, 0, Wc, Hc, fill=LIGHT if not bad else ACCENT, outline="",
+                                stipple="gray50" if p < 0.12 else "gray25")
+
+
+    def rpg_imp_menu_close(self):
+        win, self.rpg_imp_win = getattr(self, "rpg_imp_win", None), None
+        self.rpg_imp_ui = None
+        self.rpg_imp_ripper = False
+        try:
+            if win is not None:
+                win.destroy()
+        except tk.TclError:
+            pass
+        g = getattr(self, "rpg_g", None)
+        if g is not None and not getattr(self, "rpg_imp_was_paused", False):
+            g["pause"] = False
+        if getattr(self, "rpg_window", None) is not None:
+            try:
+                self.rpg_window.focus_force()
+            except tk.TclError:
+                pass
+
     def rpg_offer_implants(self, title):
         g, r = self.rpg_g, self.s["rpg"]
+        title = title.replace(" · UPGRADE", "")
         pool = [k for k in RPG_IMPLANTS if k not in r["imp"]]
+        ups = [k for k in r["imp"] if self.rpg_lvl(k) < RPG_IMP_MAX]
+        if not pool and ups:                              # alles gefunden: Boss-Belohnung = kostenloses Upgrade
+            opts = [{"label": f"{RPG_IMPLANTS[k][0]} → Lv {self.rpg_lvl(k) + 1}",
+                     "desc": rpg_imp_text(k, self.rpg_lvl(k) + 1),
+                     "fn": (lambda k=k: self.rpg_upgrade_imp(k, free=True))} for k in random.sample(ups, min(3, len(ups)))]
+            g["pick"] = {"title": title + " · UPGRADE", "sel": 0, "opts": opts}
+            return
         if not pool:
             bonus = 100 + 25 * r["floor"]
             r["gold"] += bonus
             self.rpg_toast(f"Alle Implantate da! +{bonus} Credits")
+            g["offer"] = None
             return
         opts = [{"label": RPG_IMPLANTS[k][0], "desc": RPG_IMPLANTS[k][1],
                  "fn": (lambda k=k: self.rpg_give_implant(k))} for k in random.sample(pool, min(3, len(pool)))]
@@ -8485,6 +9725,7 @@ class Nova:
         if not p or not (0 <= i < len(p["opts"])):
             return
         g["pick"] = None
+        g["offer"] = None
         p["opts"][i]["fn"]()
 
     def rpg_open_terminal(self, ch):
@@ -8551,7 +9792,7 @@ class Nova:
         g["dash_atk"] = now < g["dash_until"] + 0.2          # Schlag direkt nach der Rolle: +50%
         self.rpg_sfx("rpg_swing")
         r = self.s["rpg"]
-        need = 0.6 if self.rpg_has("beam") else 1.0
+        need = max(0.4, 0.6 - 0.05 * (self.rpg_il("beam") - 1)) if self.rpg_has("beam") else 1.0
         if r["hp"] >= self.rpg_stats()[0] * need - 0.5 and not any(s["fr"] for s in g["shots"]):
             fx, fy = g["face"]
             atk = self.rpg_stats()[1]
@@ -8601,8 +9842,9 @@ class Nova:
         g, r = self.rpg_g, self.s["rpg"]
         if now < g["hurt"] or now < g["dash_iv"] or g["over"]:
             return
-        if self.rpg_has("aegis") and not g["aegis"]:
-            g["aegis"], g["hurt"] = True, now + 0.7
+        al = self.rpg_il("aegis")
+        if al and int(g["aegis"]) < 1 + (al >= 3) + (al >= 5):
+            g["aegis"], g["hurt"] = int(g["aegis"]) + 1, now + 0.7
             g["fx"].append({"k": "spark", "x": g["x"], "y": g["y"], "t0": now, "d": 0.3, "r": 16})
             self.rpg_toast("AEGIS blockt den Treffer!")
             self.rpg_sfx("rpg_aegis")
@@ -8616,7 +9858,7 @@ class Nova:
                         "txt": f"-{dmg}", "col": RPG_PAL["red"]})
         g["hurt"] = now + 1.0
         if src is not None and self.rpg_has("thorn") and src in g["mons"]:
-            self.rpg_hit_mon(src, self.rpg_dmg(self.rpg_stats()[1] * 0.8), now, g["x"], g["y"], "bomb")
+            self.rpg_hit_mon(src, self.rpg_dmg(self.rpg_stats()[1] * (0.8 + 0.2 * (self.rpg_il("thorn") - 1))), now, g["x"], g["y"], "bomb")
         vx, vy = g["x"] - sx, g["y"] - sy
         d = math.hypot(vx, vy) or 1.0
         g["kb"] = (vx / d * 230, vy / d * 230, now + 0.16)
@@ -8645,9 +9887,11 @@ class Nova:
                     g["kb"] = (-dx / d * 170, -dy / d * 170, now + 0.1)
                 return False
         m["hp"] -= dmg
+        if m["boss"] and m.get("ph", 1) < m.get("nph", 1):       # erst der Phasenwechsel, dann geht es weiter
+            m["hp"] = max(m["hp"], m["max"] * RPG_BOSS_TH[m["nph"]][m["ph"] - 1] * 0.995)
         g["fx"].append({"k": "num", "x": m["x"], "y": m["y"] - m["r"], "t0": now, "d": 0.7, "r": 0,
                         "txt": str(int(dmg)), "col": RPG_PAL["yel"]})
-        if 0 < m["hp"] <= m["max"] * 0.2 and not m["boss"] and self.rpg_has("exec"):
+        if 0 < m["hp"] <= m["max"] * (0.2 + 0.03 * (self.rpg_il("exec") - 1)) and not m["boss"] and self.rpg_has("exec"):
             m["hp"] = 0
             g["fx"].append({"k": "num", "x": m["x"], "y": m["y"] - m["r"] - 12, "t0": now, "d": 0.8, "r": 0,
                             "txt": "EXEC", "col": RPG_PAL["mag"]})
@@ -8669,9 +9913,9 @@ class Nova:
         x, y = (c + 0.5) * RPG_T, (r + 0.5) * RPG_T
         g["fx"].append({"k": "leaf", "x": x, "y": y, "t0": now, "d": 0.35, "r": 14})
         self.rpg_sfx("rpg_cut")
-        roll, f = random.random(), self.s["rpg"]["floor"]
+        roll, f = random.random(), self.rpg_area_lv()
         if roll < 0.30:
-            self.rpg_drop(x, y, "gem", max(1, int((4 + 2 * f) // 3 * (1.5 if self.rpg_has("luck") else 1.0))))
+            self.rpg_drop(x, y, "gem", max(1, int((4 + 2 * f) // 3 * self.rpg_luck())))
         elif roll < 0.42 and self.rpg_mut() != "lean":
             self.rpg_drop(x, y, "heart")
         elif roll < 0.50 and self.s["rpg"]["bombs"] < 99:
@@ -8680,7 +9924,7 @@ class Nova:
     def rpg_win(self, m):
         r, f = self.s["rpg"], m["f"]
         k = 2 if m["boss"] else 1
-        xp = (8 + f * 3) * k
+        xp = int((8 + f * 3) * k * m.get("rw", 1.0))
         r["xp"] += xp
         r["wins"] += 1
         self.rpg_log(f"{m['name']} besiegt! +{xp} XP")
@@ -8697,6 +9941,66 @@ class Nova:
             self.add_points(bonus, announce=False)
         self.quest_event("game")
 
+    def rpg_mapper_npc(self):
+        return {"x": 3.5 * RPG_T, "y": 7.5 * RPG_T, "name": "Kartograf", "kind": "mapper"}
+
+    def rpg_prime_down(self, m, base):
+        """Endboss am Dorf besiegt: Beute, und der Kartograf (erweitert die Karte) taucht im Dorf auf."""
+        g, r = self.rpg_g, self.s["rpg"]
+        for i in range(5):
+            self.rpg_drop(m["x"] + (i - 2) * 22, m["y"] + 22, "gem", base * 3, 30.0)
+        self.rpg_drop(RPG_PW / 2, RPG_PH / 2 + 40, "hc", 0, None)
+        r["flags"] |= 8
+        if not any(n["kind"] == "mapper" for n in g["npcs"]):
+            g["npcs"].append(self.rpg_mapper_npc())
+            self.rpg_rebuild_solids()
+        self.rpg_log(f"{m['name']} besiegt! Im Dorf wartet jetzt der Kartograf.")
+        g["offer"] = "WÄCHTER-BELOHNUNG"
+        self.rpg_talk("NOVA", [f"{m['name']} ist offline!",
+                               "Im Dorf steht jetzt ein Kartograf. Er kann die Karte in jede Richtung erweitern."],
+                      after=lambda: self.rpg_offer_implants("WÄCHTER-BELOHNUNG"))
+        self.save()
+
+    def rpg_mapper(self, o):
+        g, r = self.rpg_g, self.s["rpg"]
+        ext, names = r["ext"], {"n": "NORD", "e": "OST", "s": "SÜD", "w": "WEST"}
+        cost = rpg_ext_cost(ext)
+        free = [k for k in "nesw" if rpg_ext_can(r["seed"], r["zone"], ext, k)]
+        if not free:
+            self.rpg_talk(o["name"], ["Mehr gibt es hier nicht zu kartieren.", "Die Karte ist so groß, wie sie werden kann."])
+            return
+        if r["gold"] < cost:
+            self.rpg_talk(o["name"], ["Ich kann die Karte in jede Richtung ausbauen.",
+                                      f"Ein neuer Bildschirm kostet {cost} Credits. Du hast {r['gold']}."])
+            return
+
+        def choose():
+            opts = [{"label": names[k], "desc": f"+1 Bildschirm\n{ext[k]}/{RPG_EXT_MAX}",
+                     "fn": (lambda k=k: self.rpg_ext_buy(k))} for k in free]
+            opts.append({"label": "ZURÜCK", "desc": f"{cost} Credits je Bildschirm", "fn": lambda: None})
+            g["pick"] = {"title": f"KARTOGRAF · {cost} CREDITS", "sel": 0, "opts": opts}
+
+        self.rpg_talk(o["name"], ["Du hast den Wächter besiegt. Dafür baue ich dir die Karte aus.",
+                                  f"Ein Bildschirm kostet {cost} Credits, jeder weitere wird teurer. Wohin soll es gehen?"],
+                      after=choose)
+
+    def rpg_ext_buy(self, k):
+        g, r = self.rpg_g, self.s["rpg"]
+        cost = rpg_ext_cost(r["ext"])
+        if r["gold"] < cost or not rpg_ext_can(r["seed"], r["zone"], r["ext"], k):
+            self.rpg_toast("Nicht genug Credits.")
+            return
+        r["gold"] -= cost
+        r["ext"][k] += 1
+        name = {"n": "Norden", "e": "Osten", "s": "Süden", "w": "Westen"}[k]
+        x0, x1, y0, y1 = rpg_bounds(r["zone"], r["ext"])
+        self.rpg_sfx("rpg_unlock")
+        self.rpg_log(f"Karte im {name} erweitert. Sie ist jetzt {x1 - x0} x {y1 - y0} Bildschirme groß.")
+        self.rpg_build_room(time.time())                 # Ausgänge des Dorfbildschirms neu berechnen
+        self.rpg_talk("Kartograf", [f"Erledigt! Im {name} gibt es jetzt ein neues Gebiet.",
+                                    "Weiter vom Dorf weg heißt: stärkere Gegner, aber auch neue Außenposten."])
+        self.save()
+
     def rpg_kill(self, m, now):
         g, r = self.rpg_g, self.s["rpg"]
         if m in g["mons"]:
@@ -8704,24 +10008,38 @@ class Nova:
         g["fx"].append({"k": "puff", "x": m["x"], "y": m["y"], "t0": now, "d": 0.45, "r": m["r"] + 6})
         self.rpg_win(m)
         mut = self.rpg_mut()
-        g["combo_win"] = 5.0 if self.rpg_has("combo") else 3.0
+        g["combo_win"] = 4.0 + self.rpg_il("combo") if self.rpg_has("combo") else 3.0
         g["combo"] = g["combo"] + 1 if now - g["combo_t"] < g["combo_win"] else 1
         g["combo_t"] = now
-        cm = ((1.5 if self.rpg_has("luck") else 1.0) * (1.25 if mut == "surge" else 1.0) * (2.0 if mut == "lean" else 1.0)
+        cm = (self.rpg_luck() * (1.25 if mut == "surge" else 1.0) * (2.0 if mut == "lean" else 1.0)
               * (1.0 + 0.1 * min(g["combo"] - 1, 9)))
+        cm *= m.get("rw", 1.0)
         f, base = m["f"], int((4 + 2 * m["f"]) * cm)
         if self.rpg_has("vamp"):
-            r["hp"] = min(float(self.rpg_stats()[0]), r["hp"] + 5)
+            r["hp"] = min(float(self.rpg_stats()[0]), r["hp"] + 3 + 2 * self.rpg_il("vamp"))
         self.rpg_sfx("rpg_victory" if m["boss"] else "kill")
-        if m["boss"]:
+        if m["type"] == "prime":
+            self.rpg_prime_down(m, base)
+        elif m["boss"]:
             for i in range(3):
                 self.rpg_drop(m["x"] + (i - 1) * 24, m["y"] + 20, "gem", base * 3, 30.0)
             dun = g["dun"]
             dun["boss_done"] = True
-            r["floor"] = min(RPG_KEYS["floor"][1], r["floor"] + 1)
-            r["best"] = max(r["best"], r["floor"])
-            self.rpg_drop(RPG_PW / 2, RPG_PH / 2 + 10, "hc", 0, None)
+            if dun.get("repeat"):
+                for i in range(2):                       # Neustart: mehr Beute statt Herzcontainer und neuer Karte
+                    self.rpg_drop(m["x"] + (i * 2 - 1) * 36, m["y"] - 14, "gem", base * 3, 30.0)
+            else:
+                r["floor"] = min(RPG_KEYS["floor"][1], r["floor"] + 1)
+                r["best"] = max(r["best"], r["floor"])
+                if r["zone"] < RPG_MAX_ZONE:             # Belohnung: die Oberwelt geht ein Stück weiter nach rechts
+                    r["zone"] += 1
+                    g["unlock"] = True
+                else:
+                    r["flags"] |= 4                      # letztes Gate zum ersten Mal gehackt
+                self.rpg_drop(RPG_PW / 2, RPG_PH / 2 + 10, "hc", 0, None)
+            r["flags"] &= ~2                             # Geheimversteck füllt sich wieder auf
             self.rpg_log(f"{m['name']} besiegt! Node {dun['f']} geschafft.")
+            g["offer"] = "BOSS-BELOHNUNG"
             self.rpg_talk("NOVA", [f"{m['name']} ist offline!", "Ein Herzcontainer materialisiert sich..."],
                           after=lambda: self.rpg_offer_implants("BOSS-BELOHNUNG"))
             self.save()
@@ -8731,7 +10049,7 @@ class Nova:
                 self.rpg_drop(m["x"] + 14, m["y"], "heart")
         else:
             roll = random.random()
-            bonus = 0.1 if self.rpg_has("luck") else 0.0
+            bonus = 0.07 + 0.03 * self.rpg_il("luck") if self.rpg_has("luck") else 0.0
             if roll < 0.40 + bonus:
                 mult = random.choices((1, 3, 8), (70, 25, 5))[0]
                 self.rpg_drop(m["x"], m["y"], "gem", base * mult)
@@ -8739,6 +10057,15 @@ class Nova:
                 self.rpg_drop(m["x"], m["y"], "heart")
             elif roll < 0.62 + bonus and r["bombs"] < 99:
                 self.rpg_drop(m["x"], m["y"], "bomb")
+        if m["type"] == "split":
+            for sx in (-12, 12):
+                ch = self.rpg_make_mon("slime", m["f"], m["x"] + sx, m["y"], now, roll=False)
+                ch["rw"] = m.get("rw", 1.0)
+                if self.rpg_blocked(ch["x"], ch["y"], ch["r"] - 2, "e"):
+                    ch["x"], ch["y"] = m["x"], m["y"]
+                ch["hp"] = ch["max"] = ch["max"] * 0.6
+                ch["start"] = now + 0.4
+                g["mons"].append(ch)
         if g["area"] == "dun" and not g["mons"]:
             self.rpg_room_clear()
         self.rpg_refresh()
@@ -8794,6 +10121,11 @@ class Nova:
             if now - tr["t0"] >= tr["dur"]:
                 g["trans"] = None
                 c = self.rpg_ui["cv"]
+                rest = 1.0 - tr["pa"]                       # letzten Scroll-Rest nachholen, sonst bleibt der Raum verschoben
+                if rest > 1e-6:
+                    c.move("rold", -tr["d"][0] * RPG_PW * rest, -tr["d"][1] * RPG_PH * rest)
+                    c.move("rnew", -tr["d"][0] * RPG_PW * rest, -tr["d"][1] * RPG_PH * rest)
+                c.delete("rold")                            # alter Raum ist raus: löschen, sonst wächst die Canvas bei jedem Wechsel
                 c.addtag_withtag("room", "rnew")
                 c.dtag("rnew")
             return
@@ -8834,7 +10166,7 @@ class Nova:
             dx, dy = g["face"]
         n = math.hypot(dx, dy) or 1.0
         g["dash_dir"] = (dx / n, dy / n)
-        g["dash_cdlen"] = 0.4 if self.rpg_has("phase") else 0.8
+        g["dash_cdlen"] = 0.44 - 0.04 * self.rpg_il("phase") if self.rpg_has("phase") else 0.8
         g["dash_until"], g["dash_iv"], g["dash_cd"] = now + 0.16, now + 0.28, now + g["dash_cdlen"]
         g["fx"].append({"k": "puff", "x": g["x"], "y": g["y"], "t0": now, "d": 0.25, "r": 12})
         self.rpg_sfx("rpg_swing")
@@ -8870,14 +10202,15 @@ class Nova:
             g["face"] = (dx, 0)
         n = math.hypot(dx, dy)
         g["walk"] += dt
-        sp = 108 * (1.2 if self.rpg_has("servo") else 1.0)
+        sp = 108 * (1.15 + 0.05 * self.rpg_il("servo") if self.rpg_has("servo") else 1.0)
         self.rpg_try_move(dx / n * sp * dt, dy / n * sp * dt)
 
     def rpg_neighbor(self, d):
         g = self.rpg_g
         if g["area"] == "over":
             nx, ny = g["ox"] + d[0], g["oy"] + d[1]
-            return (nx, ny) if 0 <= nx < 3 and 0 <= ny < 3 else None
+            rp = self.s["rpg"]
+            return (nx, ny) if rpg_cell_ok(nx, ny, rp["seed"], rpg_over_cols(rp["zone"]), rp["ext"]) else None
         if g["area"] == "dun":
             pos = g["dpos"]
             n = (pos[0] + d[0], pos[1] + d[1])
@@ -8912,7 +10245,11 @@ class Nova:
             g["dpos"] = nb
         self.rpg_build_room(now)
         g["dirty"] = False
-        self.rpg_draw_room(self.rpg_ui["cv"], g["room"], d[0] * RPG_PW, RPG_HUD + d[1] * RPG_PH, "rnew")
+        cv = self.rpg_ui["cv"]
+        cv.delete("rold", "rnew")                           # Reste einer unterbrochenen Überblendung
+        cv.addtag_withtag("rold", "room")                   # bisheriger Raum scrollt als "rold" hinaus
+        cv.dtag("room")
+        self.rpg_draw_room(cv, g["room"], d[0] * RPG_PW, RPG_HUD + d[1] * RPG_PH, "rnew")
         g["trans"] = {"t0": now, "dur": 0.45, "d": d, "pa": 0.0}
         self.rpg_sfx("rpg_scroll")
         return True
@@ -8937,12 +10274,23 @@ class Nova:
 
     def rpg_enter_dungeon(self, c, r):
         g, rp, T = self.rpg_g, self.s["rpg"], RPG_T
-        dun = rpg_gen_dungeon(rp["floor"], rp["seed"])
+        bi = rpg_biome(g["ox"], rp["seed"], g["oy"])
+        lvl = rpg_area_level(g["ox"], g["oy"], rp["seed"])          # Node-Stufe = Entfernung des Gates vom Dorf
+        again = rpg_gate_repeat(g["ox"], rp["zone"], rp["flags"])
+        seed = rp["seed"]
+        if again:                                                   # Gate hat sich neu befüllt: stärker und anderer Aufbau
+            lvl += RPG_REPEAT_BONUS
+            seed = (rp["seed"] + 31 * rp["wins"]) % (2 ** 31 - 2) + 1
+        dun = rpg_gen_dungeon(lvl, seed, RPG_BIOMES[bi]["mobs"] if bi else None)
+        dun["repeat"] = again
         g.update(area="dun", dun=dun, dpos=dun["start"], skeys=0, x=7 * T, y=7.5 * T, face=(0, -1))
         g["ret"] = {"kind": "dun", "ox": g["ox"], "oy": g["oy"], "c": c, "r": r}
         self.rpg_build_room(time.time())
         name = RPG_DTHEMES[dun["theme"]]["name"]
-        self.rpg_log(f"Node {dun['f']} betreten: {name}.")
+        self.rpg_log(f"Node {dun['f']} betreten: {name}." + (" Neu befüllt, stärker als beim ersten Mal." if again else ""))
+        if rpg_boss_kind(dun["f"], dun["theme"]) in RPG_REGION_BOSS:
+            self.rpg_log("Boss-Signal: " + RPG_TYPES[rpg_boss_kind(dun["f"], dun["theme"])]["name"])
+        self.rpg_log("Region-Gegner: " + ", ".join(RPG_TYPES[k]["name"] for k in RPG_REGION_MOBS[dun["theme"] % 4]))
         if dun["mut"]:
             self.rpg_log(f"Mutator: {RPG_MUTATORS[dun['mut']][0]} – {RPG_MUTATORS[dun['mut']][1]}")
             self.rpg_talk("SYSTEM", [f"NODE {dun['f']} · {name}",
@@ -8956,31 +10304,26 @@ class Nova:
         self.rpg_build_room(time.time())
 
     def rpg_exit_area(self):
-        g, T = self.rpg_g, RPG_T
+        g, r, T = self.rpg_g, self.s["rpg"], RPG_T
         ret = g["ret"] or {"ox": g["ox"], "oy": g["oy"], "c": 7, "r": 5}
+        won = again = False
         if g["area"] == "dun":
-            if g["dun"]["boss_done"]:
-                self.rpg_new_world()
-                return
+            won = g["dun"]["boss_done"]
+            again = bool(g["dun"].get("repeat"))
             g.update(ox=ret["ox"], oy=ret["oy"], dun=None, dpos=None)
-            self.rpg_log("Node verlassen.")
+            if not won:
+                self.rpg_log("Node verlassen.")
         g.update(area="over", x=(ret["c"] + 0.5) * T, y=(ret["r"] + 1.5) * T, face=(0, 1))
         self.rpg_build_room(time.time())
-        self.save()
-
-    def rpg_new_world(self):
-        """Nach einem Boss würfelt sich das Netz neu: neuer Seed, neue Orte, neue Verstecke."""
-        g, r = self.rpg_g, self.s["rpg"]
-        r["seed"] = random.randint(1, 999999)
-        r["flags"] = 0
-        vx, vy = rpg_roles(r["seed"])["village"]
-        g.update(area="over", ox=vx, oy=vy, dun=None, dpos=None, x=7.0 * RPG_T, y=6.5 * RPG_T,
-                 face=(0, 1), skeys=0, ret=None)
-        self.rpg_build_room(time.time())
-        self.rpg_log("Das Netz hat sich neu gewürfelt!")
-        self.rpg_sfx("reboot")
-        self.rpg_talk("SYSTEM", ["NETZ-RESET ABGESCHLOSSEN.", "Gate, Höhlen und Verstecke liegen jetzt woanders. "
-                                 "Frag den Netrunner nach dem Weg."])
+        if won and g.pop("unlock", False):
+            self.rpg_log("Neues Gebiet im Osten freigeschaltet!")
+            self.rpg_sfx("rpg_unlock")
+            self.rpg_talk("SYSTEM", ["NODE GEKNACKT.", "Im Osten der Oberwelt hat sich ein neues Gebiet geöffnet.",
+                                     f"Die Karte ist jetzt {rpg_over_cols(r['zone'])} Bildschirme breit."])
+        elif won and again:
+            self.rpg_log("Node neu gehackt. Das Gate füllt sich später wieder.")
+        elif won:
+            self.rpg_log("Die Oberwelt ist komplett freigeschaltet.")
         self.save()
 
     # ---------- Gegner ----------
@@ -9019,7 +10362,8 @@ class Nova:
                     if m["tt"] > 0.06:
                         m["tt"] = 0.0
                         m["trail"] = (m["trail"] + [(m["x"], m["y"])])[-16:]
-            if (now >= m["start"] and now >= g["hurt"]
+            if (now >= m["start"] and now >= g["hurt"] and m in g["mons"]
+                    and not (m["type"] == "burrower" and m["state"] != "up") and m["state"] != "leap"
                     and math.hypot(m["x"] - px, m["y"] - py) < m["r"] + 7):
                 self.rpg_hurt(m["atk"], now, m["x"], m["y"], m)
                 if g["over"]:
@@ -9027,10 +10371,14 @@ class Nova:
 
     def rpg_mon_ai(self, m, now, dt, px, py):
         t, mx, my = m["type"], m["x"], m["y"]
+        if m["boss"] and m.get("nph") and self.rpg_boss_phase(m, now):
+            return
+        if t == "prime":
+            t = "koloss"
         dx, dy = px - mx, py - my
         dist = math.hypot(dx, dy) or 1.0
         sp = m["spd"]
-        if t == "slime":
+        if t in ("slime", "split"):
             if m["state"] == "hop":
                 self.rpg_mon_move(m, m["vx"], m["vy"], dt)
                 if now >= m["until"]:
@@ -9085,32 +10433,286 @@ class Nova:
                 m["dir"] = self.rpg_pick_dir(m, dx, dy, 0.8)
                 m["next"] = now + random.uniform(0.7, 1.4)
             self.rpg_mon_move(m, m["dir"][0] * sp, m["dir"][1] * sp, dt)
+        elif t == "mine":
+            if m["state"] == "arm":
+                if now >= m["until"]:
+                    self.rpg_mine_blast(m, now)
+            else:
+                if now >= m["next"]:
+                    m["dir"] = self.rpg_pick_dir(m, dx, dy, 0.85)
+                    m["next"] = now + random.uniform(0.5, 1.0)
+                self.rpg_mon_move(m, m["dir"][0] * sp, m["dir"][1] * sp, dt)
+                if dist < 62:
+                    m["state"], m["until"] = "arm", now + 0.7
+                    self.rpg_sfx("rpg_fuse")
+        elif t == "turret":
+            if m["state"] == "aim":
+                m["vx"], m["vy"] = dx / dist, dy / dist
+                if now >= m["until"]:
+                    base = math.atan2(dy, dx)
+                    for i in (-1, 0, 1):
+                        a = base + i * 0.26
+                        self.rpg_shoot(mx + math.cos(a) * m["r"], my + math.sin(a) * m["r"],
+                                       math.cos(a) * 140, math.sin(a) * 140, m["atk"] * 0.7)
+                    m["state"], m["next"] = "idle", now + random.uniform(1.8, 2.6)
+            else:
+                m["vx"], m["vy"] = dx / dist, dy / dist
+                if now >= m["next"] and dist < 300:
+                    m["state"], m["until"] = "aim", now + 0.6
+        elif t == "phantom":
+            if m["state"] == "fade":
+                m["inv"] = max(m["inv"], now + 0.05)          # beim Verschwinden nicht treffbar
+                if now >= m["until"]:
+                    for _ in range(14):
+                        a, d = random.uniform(0, math.tau), random.uniform(70, 125)
+                        nx, ny = px + math.cos(a) * d, py + math.sin(a) * d
+                        if (RPG_T < nx < RPG_PW - RPG_T and RPG_T < ny < RPG_PH - RPG_T
+                                and not self.rpg_blocked(nx, ny, m["r"] - 2, "f")):
+                            m["x"], m["y"] = nx, ny
+                            break
+                    m["state"], m["cool"] = "idle", now + random.uniform(2.8, 4.2)
+            else:
+                if now >= m["next"]:
+                    m["dir"] = self.rpg_pick_dir(m, dx, dy, 0.8)
+                    m["next"] = now + random.uniform(0.5, 1.0)
+                self.rpg_mon_move(m, m["dir"][0] * sp, m["dir"][1] * sp, dt)
+                if now >= m["cool"] and dist > 55:
+                    m["state"], m["until"] = "fade", now + 0.5
+        elif t == "rat":
+            if now >= m["next"]:
+                m["dir"] = self.rpg_pick_dir(m, dx, dy, 0.7)
+                m["next"] = now + random.uniform(0.25, 0.6)
+            if not self.rpg_mon_move(m, m["dir"][0] * sp, m["dir"][1] * sp, dt):
+                m["next"] = 0.0
+        elif t == "orbiter":
+            m["phase"] += dt * 1.1
+            vx, vy = px + math.cos(m["phase"]) * 100 - mx, py + math.sin(m["phase"]) * 100 - my
+            d = math.hypot(vx, vy) or 1.0
+            v = min(sp * 1.6, d * 4)
+            self.rpg_mon_move(m, vx / d * v, vy / d * v, dt)
+            if now >= m["next"] and dist < 190:
+                self.rpg_shoot(mx, my, dx / dist * 130, dy / dist * 130, m["atk"] * 0.7)
+                m["next"] = now + random.uniform(1.8, 2.8)
+        elif t == "kiter":
+            if m["state"] == "aim":
+                if now >= m["until"]:
+                    for i in (-1, 1):
+                        a = math.atan2(dy, dx) + i * 0.12
+                        self.rpg_shoot(mx, my, math.cos(a) * 150, math.sin(a) * 150, m["atk"] * 0.7)
+                    m["state"], m["next"] = "idle", now + random.uniform(1.4, 2.2)
+            else:
+                vx, vy = ((-dx / dist, -dy / dist) if dist < 110 else (dx / dist, dy / dist) if dist > 170 else (0.0, 0.0))
+                if (vx or vy) and not self.rpg_mon_move(m, vx * sp, vy * sp, dt):
+                    self.rpg_mon_move(m, -vy * sp, vx * sp, dt)          # in der Ecke: seitlich ausweichen
+                if now >= m["next"] and dist < 260:
+                    m["state"], m["until"] = "aim", now + 0.4
+        elif t == "ram":
+            st = m["state"]
+            if st == "idle":
+                if now >= m["next"]:
+                    m["dir"] = self.rpg_pick_dir(m, dx, dy, 0.85)
+                    m["next"] = now + random.uniform(0.6, 1.2)
+                self.rpg_mon_move(m, m["dir"][0] * sp, m["dir"][1] * sp, dt)
+                if dist < 200 and now >= m["cool"]:
+                    m["cdir"] = self.rpg_pick_dir(m, dx, dy, 1.0)
+                    m["dir"], m["state"], m["until"] = m["cdir"], "wind", now + 0.7
+            elif st == "wind":
+                if now >= m["until"]:
+                    m["state"], m["until"] = "charge", now + 0.9
+            elif st == "charge":
+                if not self.rpg_mon_move(m, m["cdir"][0] * 190, m["cdir"][1] * 190, dt) or now >= m["until"]:
+                    m["state"], m["stun"], m["cool"] = "idle", now + 0.8, now + 2.2
+                    for i in range(4):
+                        a = i * math.tau / 4 + math.pi / 4
+                        self.rpg_shoot(mx, my, math.cos(a) * 120, math.sin(a) * 120, m["atk"] * 0.6, "fire")
+                    self.rpg_g["fx"].append({"k": "boom", "x": mx, "y": my, "t0": now, "d": 0.35, "r": 26})
+        elif t == "burrower":
+            st = m["state"]
+            if st in ("idle", "dig"):
+                m["state"] = "dig"
+                m["inv"] = max(m["inv"], now + 0.05)                 # unter der Erde: nicht treffbar
+                self.rpg_mon_move(m, dx / dist * sp * 1.4, dy / dist * sp * 1.4, dt)
+                if dist < 34:
+                    m["state"], m["until"] = "warn", now + 0.6
+            elif st == "warn":
+                m["inv"] = max(m["inv"], now + 0.05)
+                if now >= m["until"]:
+                    self.rpg_area_hit(mx, my, 40, m["atk"] * 1.2, now, 34)
+                    m["state"], m["until"] = "up", now + 1.5
+            elif now >= m["until"]:
+                m["state"] = "dig"
+        elif t == "marker":
+            if m["state"] == "mark":
+                if now >= m["until"]:
+                    tx, ty = m["tgt"]
+                    self.rpg_area_hit(tx, ty, 42, m["atk"] * 1.1, now, 40)
+                    m["state"], m["next"] = "idle", now + random.uniform(2.6, 3.6)
+            else:
+                vx, vy = ((-dx / dist, -dy / dist) if dist < 100 else (dx / dist, dy / dist) if dist > 160 else (0.0, 0.0))
+                self.rpg_mon_move(m, vx * sp, vy * sp, dt)
+                if now >= m["next"] and dist < 280:
+                    m["tgt"], m["state"], m["until"] = (px, py), "mark", now + 1.0
+        elif t == "ember":
+            if m["state"] == "blast":
+                if now >= m["until"]:
+                    a0 = random.uniform(0, math.tau)
+                    for i in range(6):
+                        a = a0 + i * math.tau / 6
+                        self.rpg_shoot(mx, my, math.cos(a) * 120, math.sin(a) * 120, m["atk"] * 0.7, "fire")
+                    m["state"], m["cool"] = "idle", now + 2.8
+            else:
+                if dist > 100:
+                    self.rpg_mon_move(m, dx / dist * sp, dy / dist * sp, dt)
+                if dist < 130 and now >= m["cool"]:
+                    m["state"], m["until"] = "blast", now + 0.6
+        elif t == "brute":
+            if m["state"] == "slam":
+                if now >= m["until"]:
+                    self.rpg_area_hit(mx, my, 48, m["atk"] * 1.2, now, 34)
+                    m["state"], m["stun"], m["cool"] = "idle", now + 0.6, now + 1.6
+            else:
+                if now >= m["next"]:
+                    m["dir"] = self.rpg_pick_dir(m, dx, dy, 0.9)
+                    m["next"] = now + random.uniform(0.5, 1.0)
+                self.rpg_mon_move(m, m["dir"][0] * sp, m["dir"][1] * sp, dt)
+                if dist < 54 and now >= m["cool"]:
+                    m["state"], m["until"] = "slam", now + 0.55
+        elif t == "dj":
+            ph = m.get("ph", 1)
+            n, spd = 8 + 4 * (ph - 1), 115 + 12 * (ph - 1)
+            self.rpg_mon_move(m, clamp(px - mx, -1, 1) * sp, 0, dt)
+            m["dir"] = (-1, 0) if px < mx else (1, 0)
+            st = m["state"]
+            if st == "idle" and now >= m["next"]:
+                m["state"], m["until"] = "beat", now + 0.5
+            elif st == "beat" and now >= m["until"]:
+                self.rpg_ring(mx, my, n, 0.0, spd, m["atk"] * 0.6)
+                m["state"], m["until"] = "beat2", now + 0.35
+            elif st in ("beat2", "beat3") and now >= m["until"]:
+                self.rpg_ring(mx, my, n, math.pi / n if st == "beat2" else math.pi / (2 * n), spd, m["atk"] * 0.6)
+                if st == "beat2" and ph >= 3:                    # Finale: dritte, versetzte Welle
+                    m["state"], m["until"] = "beat3", now + 0.3
+                else:
+                    m["cyc"] = m.get("cyc", 0) + 1
+                    if m["cyc"] % (3 if ph == 1 else 2) == 0 and len(self.rpg_g["mons"]) < 5 + ph:   # DROP: Ratten
+                        for sx in (-70, 70):
+                            self.rpg_spawn("rat", m["f"], random, now, at=(clamp(mx + sx, 60, RPG_PW - 60), my))
+                        self.rpg_toast("DROP!", 1.0)
+                    m["state"], m["next"] = "idle", now + (2.0, 1.5, 1.05)[min(ph, 3) - 1]
+        elif t == "ceo":
+            ph = m.get("ph", 1)
+            k = min(ph, 3) - 1
+            st = m["state"]
+            if st == "idle":
+                vx, vy = (-dx / dist, -dy / dist) if dist < 130 else (0.0, 0.0)
+                if (vx or vy) and not self.rpg_mon_move(m, vx * sp, vy * sp, dt):
+                    self.rpg_mon_move(m, -vy * sp, vx * sp, dt)
+                if now >= m["next"]:
+                    m["state"], m["until"] = "fan", now + (0.5, 0.42, 0.34)[k]
+            elif st == "fan":
+                if now >= m["until"]:
+                    n, base = 5 + 2 * k, math.atan2(dy, dx)
+                    for i in range(n):
+                        a = base + (i - (n - 1) / 2) * 0.3
+                        self.rpg_shoot(mx, my, math.cos(a) * (140 + 10 * k), math.sin(a) * (140 + 10 * k), m["atk"] * 0.7)
+                    m["cyc"] = m.get("cyc", 0) + 1
+                    if m["cyc"] % 2 == 0 or ph >= 3:
+                        m["state"], m["until"] = "fade", now + 0.6
+                    else:
+                        m["state"], m["next"] = "idle", now + (1.2, 1.0, 0.8)[k]
+            elif st == "fade":
+                m["inv"] = max(m["inv"], now + 0.05)
+                if now >= m["until"]:
+                    for _ in range(20):
+                        nx, ny = random.uniform(60, RPG_PW - 60), random.uniform(60, RPG_PH - 60)
+                        if math.hypot(nx - px, ny - py) > 120 and not self.rpg_blocked(nx, ny, m["r"] - 2, "e"):
+                            m["x"], m["y"] = nx, ny
+                            break
+                    if ph >= 2:                                   # Ankunft mit Druckwelle
+                        self.rpg_ring(m["x"], m["y"], 6 + 2 * k, random.uniform(0, 1.0), 105, m["atk"] * 0.5)
+                    m["state"], m["next"] = "idle", now + (0.8, 0.6, 0.45)[k]
+        elif t == "lich":
+            ph = m.get("ph", 1)
+            k = min(ph, 3) - 1
+            if dist > 150 or dist < 100:
+                s2 = 1.0 if dist > 150 else -1.0
+                self.rpg_mon_move(m, dx / dist * sp * s2, dy / dist * sp * s2, dt)
+            marks = m["marks"]
+            for mk in list(marks):
+                if now >= mk[2]:
+                    marks.remove(mk)
+                    self.rpg_area_hit(mk[0], mk[1], 38, m["atk"], now, 36)
+                    if ph >= 2:                                   # Einschläge streuen Splitter
+                        self.rpg_ring(mk[0], mk[1], 4 if ph == 2 else 6, random.uniform(0, 1.0), 95, m["atk"] * 0.4)
+            if now >= m["next"] and not marks:
+                marks.append((px, py, now + 1.0))
+                for i in range((2, 4, 6)[k]):
+                    a, d = random.uniform(0, math.tau), random.uniform(40, 95)
+                    marks.append((clamp(px + math.cos(a) * d, 40, RPG_PW - 40),
+                                  clamp(py + math.sin(a) * d, 40, RPG_PH - 40), now + 1.0 + 0.35 * (i + 1)))
+                m["next"] = now + (3.4, 2.6, 2.0)[k]
+        elif t == "demon":
+            ph = m.get("ph", 1)
+            k = min(ph, 3) - 1
+            if m["state"] == "idle":
+                self.rpg_mon_move(m, dx / dist * sp, dy / dist * sp, dt)
+                m["dir"] = (1 if dx > 0 else -1, 0)
+                if now >= m["next"]:
+                    m["tgt"], m["state"], m["until"], m["chain"] = (px, py), "leap", now + (0.9, 0.8, 0.7)[k], 0
+            else:                                             # Sprung: in der Luft nicht treffbar
+                m["inv"] = max(m["inv"], now + 0.05)
+                if now >= m["until"]:
+                    tx, ty = m["tgt"]
+                    if not self.rpg_blocked(tx, ty, m["r"] - 2, "e"):
+                        m["x"], m["y"] = tx, ty
+                    self.rpg_area_hit(m["x"], m["y"], 52 + 6 * k, m["atk"] * 1.2, now, 44)
+                    self.rpg_ring(m["x"], m["y"], 8 + 4 * k, 0.0, 110, m["atk"] * 0.5)
+                    m["chain"] = m.get("chain", 0) + 1
+                    if m["chain"] < min(ph, 3):                   # Sprungkette: Phase 2 = zwei, Phase 3 = drei Sprünge
+                        m["tgt"], m["until"] = (px, py), now + (0.7, 0.6, 0.5)[k]
+                    else:
+                        m["state"], m["stun"], m["next"] = "idle", now + (0.9, 0.8, 0.7)[k], now + (2.4, 2.0, 1.6)[k]
         elif t == "drache":
-            half = m["hp"] < m["max"] * 0.5
-            self.rpg_mon_move(m, 0, clamp(py - my, -1, 1) * 55, dt)
+            ph = m.get("ph", 1)
+            k = min(ph, 3) - 1
+            self.rpg_mon_move(m, clamp(px - mx, -1, 1) * 14 * k, clamp(py - my, -1, 1) * 55, dt)
             m["dir"] = (-1, 0) if px < mx else (1, 0)
             if m["state"] == "idle" and now >= m["next"]:
-                m["state"], m["until"] = "breath", now + 0.55
+                m["state"], m["until"] = "breath", now + (0.55, 0.5, 0.45)[k]
             elif m["state"] == "breath" and now >= m["until"]:
-                m["state"], m["next"] = "idle", now + (1.7 if half else 2.5)
-                n, base = (5 if half else 3), math.atan2(dy, dx)
+                m["state"], m["next"] = "idle", now + (2.5, 1.9, 1.4)[k]
+                n, base = (3, 5, 7)[k], math.atan2(dy, dx)
                 for i in range(n):
                     a = base + (i - (n - 1) / 2) * 0.32
-                    self.rpg_shoot(mx, my, math.cos(a) * 150, math.sin(a) * 150, m["atk"] * 0.8, "fire")
+                    self.rpg_shoot(mx, my, math.cos(a) * (150 + 12 * k), math.sin(a) * (150 + 12 * k), m["atk"] * 0.8, "fire")
+                m["cyc"] = m.get("cyc", 0) + 1
+                if ph >= 3 and m["cyc"] % 2 == 0:                 # Wut: zusätzlich ein langsamer Feuerring
+                    self.rpg_ring(mx, my, 8, random.uniform(0, 1.0), 90, m["atk"] * 0.5)
         elif t == "wurm":
-            v = sp * (1.35 if m["hp"] < m["max"] * 0.5 else 1.0)
+            ph = m.get("ph", 1)
             hs = m["r"] - 3
-            nx = mx + m["vx"] * v * dt
+            bounced = False
+            nx = mx + m["vx"] * sp * dt
             if self.rpg_blocked(nx, my, hs, "f"):
-                m["vx"] = -m["vx"]
+                m["vx"], bounced = -m["vx"], True
             else:
                 m["x"] = nx
-            ny = my + m["vy"] * v * dt
+            ny = my + m["vy"] * sp * dt
             if self.rpg_blocked(m["x"], ny, hs, "f"):
-                m["vy"] = -m["vy"]
+                m["vy"], bounced = -m["vy"], True
             else:
                 m["y"] = ny
+            if bounced and ph >= 2 and now >= m["next"]:          # an der Wand: Streufeuer auf den Spieler
+                m["next"] = now + 0.9
+                n, base = 1 + ph, math.atan2(dy, dx)
+                for i in range(n):
+                    a = base + (i - (n - 1) / 2) * 0.35
+                    self.rpg_shoot(m["x"], m["y"], math.cos(a) * 130, math.sin(a) * 130, m["atk"] * 0.5, "fire")
+                if ph >= 3:
+                    self.rpg_ring(m["x"], m["y"], 6, random.uniform(0, 1.0), 95, m["atk"] * 0.4)
         elif t == "koloss":
+            ph = m.get("ph", 1)
+            k = min(ph, 3) - 1
             st = m["state"]
             if st == "idle":
                 if now >= m["next"]:
@@ -9119,20 +10721,95 @@ class Nova:
                 self.rpg_mon_move(m, m["dir"][0] * sp, m["dir"][1] * sp, dt)
                 if now >= m["cool"] and dist < 260:
                     m["cdir"] = self.rpg_pick_dir(m, dx, dy, 1.0)
-                    m["dir"], m["state"], m["until"] = m["cdir"], "wind", now + 0.9
+                    m["dir"], m["state"], m["until"] = m["cdir"], "wind", now + (0.9, 0.75, 0.6)[k]
             elif st == "wind":
                 if now >= m["until"]:
                     m["state"], m["until"] = "charge", now + 1.6
             elif st == "charge":
-                if not self.rpg_mon_move(m, m["cdir"][0] * 230, m["cdir"][1] * 230, dt) or now >= m["until"]:
-                    m["state"], m["stun"], m["cool"] = "idle", now + 1.5, now + 2.8
-                    for i in range(8):
-                        a = i * math.tau / 8
-                        self.rpg_shoot(m["x"], m["y"], math.cos(a) * 110, math.sin(a) * 110,
+                cs = 230 + 20 * k
+                if not self.rpg_mon_move(m, m["cdir"][0] * cs, m["cdir"][1] * cs, dt) or now >= m["until"]:
+                    m["state"], m["stun"], m["cool"] = "idle", now + (1.5, 1.2, 0.9)[k], now + (2.8, 2.2, 1.6)[k]
+                    n = 8 + 4 * k + (4 if ph >= 4 else 0)
+                    for i in range(n):
+                        a = i * math.tau / n
+                        self.rpg_shoot(m["x"], m["y"], math.cos(a) * (110 + 10 * k), math.sin(a) * (110 + 10 * k),
                                        m["atk"] * 0.6, "fire")
+                    if ph >= 3:                                   # Kernschmelze: Aufprall mit Flächenschaden
+                        self.rpg_area_hit(m["x"], m["y"], 60, m["atk"], now, 48)
                     self.rpg_g["fx"].append({"k": "boom", "x": m["x"], "y": m["y"], "t0": now,
                                              "d": 0.4, "r": 40})
                     self.rpg_sfx("thud_hard")
+
+    def rpg_boss_phase(self, m, now):
+        """Phasenwechsel an den Lebenspunkte-Grenzen: kurzer Übergang (unverwundbar, Druckwelle, Verstärkung),
+        danach schneller und härter. True, solange der Boss gerade wechselt (dann tut er sonst nichts)."""
+        ths = RPG_BOSS_TH[m["nph"]]
+        if m["ph"] > len(ths) or m["hp"] > m["max"] * ths[m["ph"] - 1]:
+            return False
+        g = self.rpg_g
+        m["ph"] += 1
+        ph = m["ph"]
+        k = min(ph, 4) - 2
+        step = 0.2 if m["type"] == "wurm" else RPG_BOSS_SPD_STEP
+        m["spd"] = m["spd0"] * (1 + step * (ph - 1))
+        m["atk"] = max(1, int(m["atk0"] * (1 + 0.12 * (ph - 1))))
+        m["inv"] = m["stun"] = now + 1.1
+        m["state"], m["next"], m["cool"], m["until"] = "idle", now + 1.6, now + 2.0, 0.0
+        m["flash"] = now + 0.3
+        if "marks" in m:
+            m["marks"] = []
+        titles = RPG_BOSS_PHASE_TXT.get(m["type"], ("ÜBERLAST", "KERNSCHMELZE", "AMOK"))
+        title = titles[min(k, len(titles) - 1)]
+        self.rpg_toast(f"PHASE {ph} · {title}", 2.2)
+        self.rpg_log(f"{m['name']}: Phase {ph} ({title})")
+        self.rpg_ring(m["x"], m["y"], 12 + 4 * k, 0.0, 85, m["atk"] * 0.5)
+        g["fx"].append({"k": "boom", "x": m["x"], "y": m["y"], "t0": now, "d": 0.5, "r": 60})
+        self.rpg_sfx("rpg_boss")
+        self.rpg_boss_adds(m, now)
+        return True
+
+    def rpg_boss_adds(self, m, now):
+        """Verstärkung beim Phasenwechsel (zwei, beim Endboss drei Helfer; höchstens 8 Gegner im Raum)."""
+        g, kind = self.rpg_g, RPG_BOSS_ADDS.get(m["type"])
+        if not kind:
+            return
+        mover = "f" if RPG_TYPES[kind].get("fly") else "e"
+        want = 3 if m["type"] == "prime" else 2
+        spots = []
+        for i in range(8):
+            a = i * math.tau / 8 + random.uniform(-0.2, 0.2)
+            x, y = m["x"] + math.cos(a) * 90, m["y"] + math.sin(a) * 90
+            if 50 < x < RPG_PW - 50 and 50 < y < RPG_PH - 50 and not self.rpg_blocked(x, y, RPG_TYPES[kind]["r"], mover):
+                spots.append((x, y))
+        random.shuffle(spots)
+        for x, y in spots[:want]:
+            if len(g["mons"]) >= 8:
+                break
+            self.rpg_spawn(kind, m["f"], random, now, at=(x, y))
+            g["mons"][-1]["rw"] = 0.3                              # Helfer geben kaum Erfahrung
+
+    def rpg_ring(self, x, y, n, off, speed, dmg, kind="fire"):
+        for i in range(n):
+            a = off + i * math.tau / n
+            self.rpg_shoot(x, y, math.cos(a) * speed, math.sin(a) * speed, dmg, kind)
+
+    def rpg_area_hit(self, x, y, rad, dmg, now, fxr=30):
+        g = self.rpg_g
+        g["fx"].append({"k": "boom", "x": x, "y": y, "t0": now, "d": 0.4, "r": fxr})
+        self.rpg_sfx("rpg_boom")
+        if math.hypot(g["x"] - x, g["y"] - y) < rad:
+            self.rpg_hurt(dmg, now, x, y)
+
+    def rpg_mine_blast(self, m, now):
+        g = self.rpg_g
+        if m in g["mons"]:
+            g["mons"].remove(m)
+        g["fx"].append({"k": "boom", "x": m["x"], "y": m["y"], "t0": now, "d": 0.4, "r": 40})
+        self.rpg_sfx("rpg_boom")
+        if math.hypot(g["x"] - m["x"], g["y"] - m["y"]) < 52:
+            self.rpg_hurt(m["atk"] * 1.3, now, m["x"], m["y"])
+        if g["area"] == "dun" and not g["mons"] and not g["over"] and g["dpos"] not in g["dun"]["cleared"]:
+            self.rpg_room_clear()
 
     def rpg_update_shots(self, dt, now):
         g, T = self.rpg_g, RPG_T
@@ -9167,7 +10844,7 @@ class Nova:
             if now < b["fuse"]:
                 continue
             g["bombs"].remove(b)
-            R = 80 if self.rpg_has("emp") else 58
+            R = 70 + 10 * self.rpg_il("emp") if self.rpg_has("emp") else 58
             self.rpg_sfx("rpg_boom")
             g["fx"].append({"k": "boom", "x": b["x"], "y": b["y"], "t0": now, "d": 0.45, "r": R})
             atk = self.rpg_stats()[1]
@@ -9192,7 +10869,7 @@ class Nova:
                 g["drops"].remove(d)
                 continue
             dd = math.hypot(d["x"] - g["x"], d["y"] - g["y"])
-            if self.rpg_has("mag") and 16 < dd < 90 and d["k"] != "hc":
+            if self.rpg_has("mag") and 16 < dd < 65 + 25 * self.rpg_il("mag") and d["k"] != "hc":
                 d["x"] += (g["x"] - d["x"]) / dd * 3.2
                 d["y"] += (g["y"] - d["y"]) / dd * 3.2
             if dd > 16:
@@ -9245,13 +10922,15 @@ class Nova:
     def rpg_draw_room(self, c, room, ox, oy, tag):
         tiles, theme = room["tiles"], room["theme"]
         dt = RPG_DTHEMES[room.get("dt", 0)]
+        pal = rpg_biome_pal(room.get("biome", 0)) if theme == "over" else RPG_PAL
+        self.rpg_salt = room.get("salt", 0)
         for row in range(RPG_ROWS):
             for col in range(RPG_COLS):
-                self.rpg_draw_tile(c, tiles[row][col], col, row, ox, oy, theme, tag, dt)
+                self.rpg_draw_tile(c, tiles[row][col], col, row, ox, oy, theme, tag, dt, pal)
         c.tag_lower(tag)
 
-    def rpg_draw_tile(self, c, ch, col, row, ox, oy, theme, tag, dt):
-        T, P = RPG_T, RPG_PAL
+    def rpg_draw_tile(self, c, ch, col, row, ox, oy, theme, tag, dt, pal=None):
+        T, P = RPG_T, pal or RPG_PAL
         x, y = ox + col * T, oy + row * T
         R = lambda a, b, d, e, fill, out="": c.create_rectangle(x + a, y + b, x + d, y + e, fill=fill,
                                                                  outline=out, tags=tag)
@@ -9259,7 +10938,10 @@ class Nova:
                                                             outline=out, tags=tag)
         L = lambda pts, col_, w=1: c.create_line(*[(x + v if i % 2 == 0 else y + v) for i, v in enumerate(pts)],
                                                  fill=col_, width=w, tags=tag)
-        h = (col * 73 + row * 151 + col * row * 7) % 17
+        salt = getattr(self, "rpg_salt", 0) if theme == "over" else 0
+        h = (col * 73 + row * 151 + col * row * 7 + salt) % 17
+        h2 = (col * 41 + row * 97 + salt * 13 + 5) % 19
+        mix = rpg_mix
         neon = (P["mag"], P["cyan"], P["yel"])[(col * 3 + row * 5) % 3]
         if theme == "dun":
             R(0, 0, T, T, dt["floor"])
@@ -9272,43 +10954,108 @@ class Nova:
             R(0, 0, T, T, P["ifloor"] if (col + row) % 2 else P["ifloor_l"])
             R(0, T - 1, T, T, rpg_mix(P["mag"], P["ifloor"], 0.75))
         else:
-            R(0, 0, T, T, P["g1"] if (col + row) % 2 else P["g2"])
-            if ch == "." and h == 0:
-                R(6, 15, 24, 16, rpg_mix(P["cyan"], P["g1"], 0.65)); O(22, 13, 27, 18, rpg_mix(P["cyan"], P["g1"], 0.4))
-            elif ch == "." and h == 5:
-                O(5, 11, 26, 21, "#14213d"); O(8, 13, 18, 17, "#1f3f66")
-            elif ch == "." and h == 9:
-                R(14, 14, 17, 17, rpg_mix(P["mag"], P["g1"], 0.4))
+            base = P["g1"] if (col + row) % 2 else P["g2"]
+            if ch == ".":
+                base = mix(base, P["dark"], (h2 % 4) * 0.1)          # Betonplatten in leicht wechselnden Tönen
+            R(0, 0, T, T, base)
+            if ch == ".":
+                dark = mix(base, P["dark"], 0.55)
+                R(0, T - 1, T, T, dark); R(T - 1, 0, T, T, dark)        # Plattenfugen
+                for k in range(2 if h2 % 2 == 0 else 0):                # Kiesel und Staub
+                    px, py = (h2 * 7 + k * 11 + 3) % 26 + 3, (h2 * 5 + k * 13 + col) % 26 + 3
+                    R(px, py, px + 2, py + 1, mix(base, P["path_l"], 0.4))
+                if h == 0:                                              # Neonspur im Boden
+                    R(6, 15, 24, 16, mix(P["cyan"], base, 0.65)); O(22, 13, 27, 18, mix(P["cyan"], base, 0.4))
+                elif h == 5:                                            # Pfütze mit Spiegelung
+                    O(4, 10, 27, 22, mix("#14213d", base, 0.3)); O(7, 12, 22, 19, "#1f3f66")
+                    R(9, 14, 20, 15, mix(P["cyan"], "#1f3f66", 0.55)); R(13, 17, 19, 18, mix(P["mag"], "#1f3f66", 0.5))
+                elif h == 9:
+                    R(14, 14, 17, 17, mix(P["mag"], base, 0.4))
+                elif h2 == 3:                                           # Riss im Beton
+                    L([4, 6, 11, 12, 9, 17, 16, 22, 22, 29], dark, 2); L([11, 12, 17, 11], dark, 1)
+                elif h2 == 7:                                           # Gullydeckel
+                    O(7, 7, 25, 25, dark, P["metal_l"]); O(10, 10, 22, 22, mix(P["metal"], base, 0.4))
+                    L([11, 16, 21, 16], dark, 2); L([16, 11, 16, 21], dark, 2)
+                elif h2 == 11:                                          # Lüftungsgitter mit Neonschein
+                    R(6, 9, 26, 23, "#07060e", P["metal_l"])
+                    for k in range(4):
+                        R(8, 11 + k * 3, 24, 12 + k * 3, mix(neon, "#07060e", 0.45))
+                elif h2 == 14:                                          # Leiterbahnen im Boden
+                    L([0, 16, 12, 16, 12, 7, 26, 7], mix(P["cyan"], base, 0.25), 1)
+                    R(25, 5, 28, 9, mix(P["cyan"], base, 0.45))
         if ch == ",":
-            R(0, 0, T, T, P["path"]); R(0, 0, T, 2, P["path_l"]); R(0, T - 2, T, T, P["path_l"])
-            if h % 2 == 0:
-                R(6, 15, 18, 17, rpg_mix(P["cyan"], P["path"], 0.55))
+            R(0, 0, T, T, mix(P["path"], P["dark"], (h2 % 3) * 0.08))
+            for k in range(2):                                          # Asphaltkörnung
+                px, py = (h2 * 5 + k * 9) % 28 + 2, (h2 * 3 + k * 7 + row * 5) % 28 + 2
+                R(px, py, px + 2, py + 1, mix(P["path"], P["path_l"], 0.45))
+            dash = mix(P["yel"], P["path"], 0.45)
+            vert = col in (6, 7) and row != 4
+            if vert:                                                    # senkrechte Straße: Bordstein links/rechts, Mittellinie
+                if col == 6:
+                    R(0, 0, 2, T, P["path_l"]); R(T - 2, 4 + (row % 2) * 12, T, 14 + (row % 2) * 12, dash)
+                else:
+                    R(T - 2, 0, T, T, P["path_l"]); R(0, 4 + (row % 2) * 12, 2, 14 + (row % 2) * 12, dash)
+            elif not (col in (6, 7)):                                   # waagerechte Straße
+                R(0, 0, T, 2, P["path_l"]); R(0, T - 2, T, T, P["path_l"])
+                R(4 + (col % 2) * 12, 15, 14 + (col % 2) * 12, 17, dash)
+            else:                                                       # Kreuzung: Zebrastreifen
+                for k in range(5):
+                    R(3 + k * 6, 6, 6 + k * 6, 26, mix(P["cyan"], P["path"], 0.82))
+            if h % 7 == 0:                                              # Neon-Spiegelung auf nassem Asphalt
+                R(6, 20, 20, 21, mix(neon, P["path"], 0.7))
         elif ch == "T":
             R(0, 0, T, T, P["dark"]); R(2, 0, T - 2, T, P["roof"])
+            R(2, 0, 4, T, mix(P["roof"], P["wall"], 0.7)); R(T - 4, 0, T - 2, T, mix(P["roof"], P["dark"], 0.5))   # Kantenlicht
             for wx in (6, 14, 22):
                 for wy in (7, 15, 23):
                     k = (h * wx + wy + col * 3) % 7
                     lit = (P["yel"], P["cyan"], P["mag"], "#1b1830", "#1b1830", "#1b1830", P["yel"])[k]
+                    if lit != "#1b1830":
+                        R(wx - 1, wy - 1, wx + 5, wy + 6, mix(lit, P["roof"], 0.78))   # Schein um beleuchtete Fenster
                     R(wx, wy, wx + 4, wy + 5, lit)
-            R(0, 0, T, 3, neon)
+            R(0, T - 3, T, T, P["dark"])                                             # Sockel im Schatten
+            if h2 % 5 == 0:                                                          # Werbetafel
+                R(5, 9, 27, 14, "#07060e", neon); R(8, 11, 24, 12, neon)
+            R(0, 0, T, 3, neon); R(0, 3, T, 4, mix(neon, P["roof"], 0.4))
+            if h2 % 6 == 1:                                                          # Antenne mit Warnlicht
+                R(15, -4, 17, 0, P["metal_l"]); R(14, -6, 18, -3, P["red"])
         elif ch == "R":
+            R(2, T - 5, T, T - 1, "#05040a")                                         # Schatten
             R(1, 7, T - 1, T - 3, P["metal"]); R(1, 7, T - 1, 10, P["metal_l"])
+            for k in range(3, T - 2, 4):                                             # Wellblech
+                R(k, 10, k + 1, T - 4, mix(P["metal"], P["dark"], 0.5))
             for k in range(0, T - 4, 10):
                 R(3 + k, 12, 8 + k, T - 5, "#e8c21a")
+            R(3, 8, 5, 9, P["dark"]); R(T - 5, 8, T - 3, 9, P["dark"])               # Nieten
+            if h % 3 == 0:
+                R(10, 14, 20, 17, mix("#8a3b12", P["metal"], 0.55))                  # Rost
         elif ch == "X":
             R(1, 7, T - 1, T - 3, P["metal"]); R(1, 7, T - 1, 10, P["metal_l"])
             L([8, 8, 14, 16, 9, 21, 17, 27], P["cyan"], 2); R(18, 12, 20, 14, P["yel"])
         elif ch == "W":
             R(0, 0, T, T, P["water"])
-            R(4, 8 + (h % 3) * 4, 16, 10 + (h % 3) * 4, P["water_l"]); R(18, 22, 28, 24, rpg_mix(P["water_l"], P["water"], 0.4))
+            R(0, 0, T, 6, mix(P["water"], P["dark"], 0.35))                          # tiefer Rand oben
+            sh = (col + row + salt) % 3 * 2                                          # Wellenversatz je Kachel
+            R(4 + sh, 8 + (h % 3) * 4, 16 + sh, 10 + (h % 3) * 4, P["water_l"])
+            R(18 - sh, 22, 28 - sh, 24, mix(P["water_l"], P["water"], 0.4))
+            R(8, 16, 14, 17, mix(P["water_l"], P["water"], 0.6)); R(20, 6, 26, 7, mix(P["water_l"], P["water"], 0.5))
+            if h2 % 4 == 0:                                                          # Neon-Schimmer
+                R(10 + sh, 12, 18 + sh, 13, mix(neon, P["water"], 0.5))
         elif ch == "B":
+            O(0, 3, T, T, mix(P["mag"], P["g1"], 0.14))                                 # Schein
             O(1, 5, T - 1, T - 1, "#120f1d")
             L([4, 24, 10, 10, 15, 22, 21, 8, 28, 22], P["mag"], 2)
             L([6, 26, 12, 14, 18, 25, 25, 12], P["cyan"], 2)
             R(15, 12, 18, 15, P["yel"])
         elif ch == "H":
             R(0, 0, T, T, P["wall"]); R(0, 0, T, 12, P["roof"]); R(0, 11, T, 13, neon)
-            R(5, 17, 12, 25, P["yel"] if h % 2 else P["cyan"]); R(20, 17, 27, 25, "#1b1830")
+            R(0, 0, T, 2, mix(P["roof"], P["metal_l"], 0.5)); R(0, 13, T, 14, mix(P["wall"], P["dark"], 0.5))
+            lit = P["yel"] if h % 2 else P["cyan"]
+            R(4, 16, 13, 26, mix(lit, P["wall"], 0.7)); R(5, 17, 12, 25, lit); R(8, 17, 9, 25, mix(lit, P["dark"], 0.5))
+            R(20, 17, 27, 25, "#1b1830"); R(20, 25, 27, 26, P["metal_l"])
+            R(0, T - 2, T, T, P["dark"])
+            if h2 % 4 == 0:
+                R(21, 3, 29, 9, P["metal"], P["metal_l"]); R(23, 5, 27, 6, P["dark"])      # Klimaanlage
         elif ch == "P":
             R(2, 1, T - 2, T - 1, "#0e0d18", P["metal_l"])
             for k in range(4):
@@ -9445,6 +11192,9 @@ class Nova:
     def rpg_draw_mon(self, c, m, now):
         g, P = self.rpg_g, RPG_PAL
         x, y, r, t = m["x"], m["y"] + RPG_HUD, m["r"], m["type"]
+        prime = t == "prime"
+        if prime:
+            t = "koloss"
         if now < m["start"] and int(now * 12) % 2:
             return
         fl = now < m["flash"]
@@ -9457,10 +11207,50 @@ class Nova:
         eye = lambda ex, ey, col="#ffe14a": (O(ex - 3, ey - 3, ex + 3, ey + 3, col), O(ex - 1, ey - 1, ex + 1, ey + 1, "#111111"))
         if m["elite"]:
             c.create_oval(x - r - 5, y - r - 5, x + r + 5, y + r + 5, outline=P["mag"] if int(now * 6) % 2 else P["yel"], width=2, tags="dyn")
-        if t == "slime":
+        if m["boss"] and m.get("ph", 1) >= 2:                # Phasen-Aura wird mit jeder Phase hitziger
+            pc = (P["yel"], P["red"], P["mag"])[min(m["ph"], 4) - 2]
+            pu = 4 + 2 * math.sin(now * 8)
+            c.create_oval(x - r - pu, y - r - pu, x + r + pu, y + r + pu, outline=pc, width=2, tags="dyn")
+        if m["boss"] and m["inv"] - now > 0.3:               # Phasenwechsel: Schildblase
+            c.create_oval(x - r - 12, y - r - 12, x + r + 12, y + r + 12, outline="#ffffff", width=3,
+                          dash=(4, 3), tags="dyn")
+        if prime:                                          # Aura und Krone
+            c.create_oval(x - r - 8, y - r - 8, x + r + 8, y + r + 8, outline=P["yel"] if int(now * 5) % 2 else P["mag"], width=3, tags="dyn")
+            c.create_polygon(x - 16, y - r - 4, x - 11, y - r - 20, x - 4, y - r - 9, x, y - r - 24, x + 4, y - r - 9,
+                             x + 11, y - r - 20, x + 16, y - r - 4, fill=K(P["yel"]), outline="", tags="dyn")
+        if t in ("slime", "split"):
             sq = 3 if m["state"] == "hop" else 0
-            O(-r, -r * 0.7 - sq, r, r * 0.9, "#39ff7a"); O(-r * 0.6, -r * 0.55 - sq, 0, -r * 0.1, "#b6ffd0")
+            body, shine = ("#39ff7a", "#b6ffd0") if t == "slime" else ("#c46bff", "#ecc9ff")
+            O(-r, -r * 0.7 - sq, r, r * 0.9, body); O(-r * 0.6, -r * 0.55 - sq, 0, -r * 0.1, shine)
+            if t == "split":
+                R(-1, -r * 0.7 - sq, 1, r * 0.9, "#5a2a80")
             eye(-4, -2); eye(4, -2)
+        elif t == "mine":
+            arm = m["state"] == "arm"
+            O(-r, -r, r, r, P["red"] if arm and int(now * 14) % 2 else "#2b2a3a")
+            c.create_oval(x - r, y - r, x + r, y + r, outline=K(P["yel"]), width=2, tags="dyn")
+            R(-1, -r - 4, 1, -r + 1, P["yel"]); O(-3, -3, 3, 3, P["red"] if arm else P["cyan"])
+            if arm:
+                c.create_oval(x - 52, y - 52, x + 52, y + 52, outline=P["red"], dash=(4, 4), tags="dyn")
+        elif t == "turret":
+            aim = m["state"] == "aim"
+            ang = math.atan2(m["vy"], m["vx"]) if (m["vx"] or m["vy"]) else math.pi / 2
+            R(-r, -r + 2, r, r, "#2b2a3a"); R(-r + 3, -r + 5, r - 3, r - 3, "#454462")
+            c.create_line(x, y, x + math.cos(ang) * (r + 8), y + math.sin(ang) * (r + 8), fill=K(P["cyan"]), width=4, tags="dyn")
+            O(-4, -4, 4, 4, P["red"] if aim else P["cyan"])
+            if aim:
+                c.create_line(x, y, x + math.cos(ang) * 90, y + math.sin(ang) * 90, fill=P["red"], dash=(3, 4), tags="dyn")
+        elif t == "phantom":
+            fade = m["state"] == "fade"
+            if fade and int(now * 20) % 2:
+                return
+            sw = math.sin(now * 8 + m["phase"]) * 2
+            stp = "gray50" if fade else ""
+            c.create_oval(x - r, y - r, x + r, y + r - 2, fill=K("#8a6bff"), outline=K(P["cyan"]), stipple=stp, tags="dyn")
+            for i in (-6, 0, 6):
+                c.create_polygon(x + i - 3, y + r - 4, x + i + 3, y + r - 4, x + i + sw * (1 if i else -1), y + r + 5,
+                                 fill=K("#8a6bff"), outline="", tags="dyn")
+            R(-5, -4, -2, 0, "#111111"); R(2, -4, 5, 0, "#111111")
         elif t == "octo":
             c.create_polygon(x - r, y, x - r * 0.5, y - r, x + r * 0.5, y - r, x + r, y, x + r * 0.5, y + r, x - r * 0.5, y + r,
                              fill=K("#2b2a3a"), outline=K(P["cyan"]), width=2, tags="dyn")
@@ -9483,6 +11273,105 @@ class Nova:
                 R(sx - 3, -r, sx + 3, r, P["cyan"])
             else:
                 R(-r, sy - 3, r, sy + 3, P["cyan"])
+        elif t == "rat":
+            sw = math.sin(now * 20 + m["phase"]) * 2
+            O(-r, -r * 0.6, r, r * 0.7, "#8a8aa6"); O(fx * r * 0.6 - 5, fy * r * 0.6 - 5, fx * r * 0.6 + 5, fy * r * 0.6 + 5, "#6a6a86")
+            c.create_line(x - fx * r, y - fy * r, x - fx * r * 2 + sw, y - fy * r * 2 - sw, fill=K(P["mag"]), width=2, tags="dyn")
+            R(-3, -2, -1, 0, P["red"]); R(1, -2, 3, 0, P["red"])
+        elif t == "orbiter":
+            O(-r, -r, r, r, "#1b0f2e")
+            c.create_oval(x - r, y - r, x + r, y + r, outline=K(P["mag"]), width=2, tags="dyn")
+            for k in range(3):
+                ang = now * 6 + m["phase"] + k * math.tau / 3
+                ox, oy = x + math.cos(ang) * (r + 4), y + math.sin(ang) * (r + 4)
+                c.create_rectangle(ox - 2, oy - 2, ox + 2, oy + 2, fill=K(P["cyan"]), outline="", tags="dyn")
+            O(-3, -3, 3, 3, P["yel"])
+        elif t == "kiter":
+            R(-r + 2, -r + 6, r - 2, r, "#1d2b3e"); R(-3, -r + 6, 3, r - 2, P["cyan"])
+            O(-6, -r - 4, 6, -r + 8, "#c9a98a"); R(-6, -r, 6, -r + 3, "#111111")
+            if m["state"] == "aim":
+                c.create_text(x, y - r - 12, text="!", fill=P["red"], font=("Consolas", 14, "bold"), tags="dyn")
+        elif t == "ram":
+            wind = m["state"] == "wind" and int(now * 10) % 2 == 0
+            R(-r, -r + 2, r, r, "#ffffff" if wind else "#3a4a5e"); R(-r + 3, -r + 5, r - 3, r - 3, "#52667f")
+            R(-r - 3, -r + 4, -r + 1, r - 4, "#222a36"); R(r - 1, -r + 4, r + 3, r - 4, "#222a36")
+            sx, sy = fx * (r + 1), fy * (r + 1)
+            if fx:
+                R(sx - 3, -r, sx + 3, r, P["cyan"])
+            else:
+                R(-r, sy - 3, r, sy + 3, P["cyan"])
+            if now < m["stun"]:
+                c.create_text(x, y - r - 12, text="✦ ✦ ✦", fill=P["yel"], font=("Consolas", 10, "bold"), tags="dyn")
+            elif m["state"] == "wind":
+                c.create_text(x, y - r - 12, text="!", fill=P["red"], font=("Consolas", 14, "bold"), tags="dyn")
+        elif t == "burrower":
+            if m["state"] != "up":
+                O(-r * 0.8, r * 0.1, r * 0.8, r * 0.8, "#3a3010")
+                for i in (-1, 0, 1):
+                    R(i * 6 - 1, r * 0.2 - 3 - int(now * 10 + i) % 3, i * 6 + 2, r * 0.2, "#6a5a20")
+                if m["state"] == "warn":
+                    c.create_oval(x - 40, y - 40, x + 40, y + 40, outline=P["red"], dash=(4, 4), tags="dyn")
+            else:
+                O(-r, -r, r, r, "#b8a02a"); R(-r, -2, r, 1, "#6a5a20"); R(-r, 5, r, 8, "#6a5a20")
+                eye(-4, -5); eye(4, -5); R(-5, r - 6, 5, r - 2, "#1b0614")
+        elif t == "marker":
+            O(-r, -r, r, r, "#1d2b3e")
+            c.create_oval(x - r, y - r, x + r, y + r, outline=K(P["cyan"]), width=2, tags="dyn")
+            O(-4, -4, 4, 4, P["red"] if m["state"] == "mark" else P["yel"])
+            if m["state"] == "mark":
+                tx, ty = m["tgt"][0], m["tgt"][1] + RPG_HUD
+                pr = clamp(1 - (m["until"] - now) / 1.0, 0.0, 1.0)
+                c.create_oval(tx - 42, ty - 42, tx + 42, ty + 42, outline=P["red"], dash=(4, 4), tags="dyn")
+                c.create_oval(tx - 42 * pr, ty - 42 * pr, tx + 42 * pr, ty + 42 * pr, outline=P["yel"], tags="dyn")
+        elif t == "ember":
+            fl = math.sin(now * 18 + m["phase"]) * 2
+            blast = m["state"] == "blast"
+            O(-r - (3 if blast else 0), -r - (3 if blast else 0), r + (3 if blast else 0), r, "#ff6a1a")
+            O(-r * 0.6, -r * 0.5, r * 0.6, r * 0.8, "#ffd23a")
+            c.create_polygon(x - 5, y - r + 2, x, y - r - 9 - fl, x + 5, y - r + 2, fill=K("#ff6a1a"), outline="", tags="dyn")
+            R(-4, -3, -2, 0, "#111111"); R(2, -3, 4, 0, "#111111")
+        elif t == "brute":
+            slam = m["state"] == "slam"
+            R(-r, -r + 4, r, r, "#ffffff" if slam and int(now * 12) % 2 else "#1a1a24"); R(-3, -r + 4, 3, r - 2, P["red"])
+            O(-7, -r - 6, 7, -r + 8, "#c9a98a"); R(-7, -r - 1, 7, -r + 2, "#111111")
+            R(-r - 5, -r + 6, -r, 4, "#1a1a24"); R(r, -r + 6, r + 5, 4, "#1a1a24")
+            if slam:
+                c.create_oval(x - 48, y - 48, x + 48, y + 48, outline=P["red"], dash=(4, 4), tags="dyn")
+        elif t == "dj":
+            beat = m["state"] in ("beat", "beat2")
+            R(-r, -r + 2, r, r, "#ffffff" if beat and int(now * 16) % 2 else "#1d0f33"); R(-r + 3, -r + 5, r - 3, r - 3, "#431a6e")
+            for ex in (-9, 9):
+                O(ex - 7, -2, ex + 7, 12, P["cyan"] if beat else "#12808f"); O(ex - 3, 2, ex + 3, 8, "#06141a")
+            O(-r - 4, -r - 2, -r + 4, -r + 8, P["mag"]); O(r - 4, -r - 2, r + 4, -r + 8, P["mag"])
+            c.create_line(x - r, y - r + 3, x - r, y - r - 8, x + r, y - r - 8, x + r, y - r + 3, fill=K(P["mag"]), width=3, tags="dyn")
+        elif t == "ceo":
+            if m["state"] == "fade" and int(now * 20) % 2:
+                return
+            R(-r + 2, -r + 8, r - 2, r, "#14202e"); R(-3, -r + 8, 3, r - 2, P["red"]); R(-r + 2, -r + 8, -r + 6, r, "#0b121a")
+            O(-8, -r - 6, 8, -r + 10, "#c9a98a"); R(-8, -r - 1, 8, -r + 3, "#111111")
+            if m["state"] == "fan":
+                c.create_text(x, y - r - 14, text="!", fill=P["red"], font=("Consolas", 16, "bold"), tags="dyn")
+        elif t == "lich":
+            c.create_polygon(x, y - r, x + r, y + r, x - r, y + r, fill=K("#2b1a4a"), outline=K(P["yel"]), width=2, tags="dyn")
+            O(-8, -r - 4, 8, -r + 12, "#e8e4d0"); R(-5, -r + 2, -2, -r + 6, P["red"]); R(2, -r + 2, 5, -r + 6, P["red"])
+            for mk in m["marks"]:
+                mx0, my0, rem = mk[0], mk[1] + RPG_HUD, mk[2] - now
+                c.create_oval(mx0 - 38, my0 - 38, mx0 + 38, my0 + 38, outline=P["red"], dash=(4, 4), tags="dyn")
+                pr = 38 * clamp(1 - rem, 0.0, 1.0)
+                c.create_oval(mx0 - pr, my0 - pr, mx0 + pr, my0 + pr, outline=P["yel"], tags="dyn")
+        elif t == "demon":
+            air = m["state"] == "leap"
+            if air:
+                tx, ty = m["tgt"][0], m["tgt"][1] + RPG_HUD
+                c.create_oval(tx - 52, ty - 52, tx + 52, ty + 52, outline=P["red"], dash=(4, 4), tags="dyn")
+                y -= 22 + math.sin(now * 20) * 4
+            O(-r, -r + 4, r, r, "#c4162a"); O(-r + 6, -r + 10, r - 6, r - 2, "#ff6a4a")
+            for sg in (-1, 1):
+                c.create_polygon(x + sg * (r - 4), y - r + 8, x + sg * (r + 4), y - r - 12, x + sg * (r - 12), y - r + 4,
+                                 fill=K("#ffe14a"), outline="", tags="dyn")
+            eye(-7, -r + 10, P["yel"]); eye(7, -r + 10, P["yel"]); R(-8, r - 10, 8, r - 5, "#1b0614")
+            if now < m["stun"]:
+                c.create_text(x, y - r - 14, text="✦ ✦ ✦", fill=P["yel"], font=("Consolas", 10, "bold"), tags="dyn")
         elif t == "drache":
             O(-r, -r + 4, r, r, "#12c46a"); O(-r + 6, -r + 10, r - 6, r - 2, "#8fffc4")
             hx = -1 if m["dir"][0] < 0 else 1
@@ -9514,11 +11403,16 @@ class Nova:
         x, y = n["x"], n["y"] + RPG_HUD
         R = lambda a, b, d, e, fill: c.create_rectangle(x + a, y + b, x + d, y + e, fill=fill, outline="", tags="dyn")
         old, shop = n["kind"] == "oldman", n["kind"] == "shopkeeper"
-        R(-9, -3, 9, 12, "#2d2a4a" if old else P["yel"] if shop else P["mag"])
+        rip = n["kind"] == "ripper"
+        R(-9, -3, 9, 12, "#2d2a4a" if old else P["yel"] if shop else "#3a0d1e" if rip else "#0e6a7a" if n["kind"] == "mapper" else P["mag"])
+        if rip:
+            R(-14, -3, -9, 9, P["cyan"])                 # Chrom-Arm
         R(-8, -14, 8, -2, "#d9b79a")
         R(-9, -17, 9, -9, "#c8c8d8" if old else "#0a0912")
         R(-9, 2, 9, 4, P["cyan"])
         R(-5, -8, 5, -5, P["cyan"] if not shop else P["red"])
+        if n["kind"] == "mapper":                      # Antenne
+            R(-1, -24, 1, -17, P["yel"]); R(-3, -27, 3, -24, P["yel"])
 
     def rpg_draw_chest(self, c, ch):
         P = RPG_PAL
@@ -9568,7 +11462,7 @@ class Nova:
         blink = int(now * 2) % 2
         sig = (int(r["hp"] // 5), max_hp, r["gold"], g["skeys"], r["bombs"], g["area"], g["ox"], g["oy"],
                g["dpos"], blink, g["dun"]["f"] if g["dun"] else 0, len(g["dun"]["visited"]) if g["dun"] else 0,
-               len(r["imp"]))
+               len(r["eq"]), r["zone"], tuple(r["ext"].values()))
         if sig == g["hud_sig"]:
             c.tag_raise("hud")
             return
@@ -9593,23 +11487,33 @@ class Nova:
         c.create_text(gx + 12, 33, text=f"{g['skeys']}", fill=P["yel"], anchor="w", font=("Consolas", 10, "bold"), tags="hud")
         c.create_oval(gx + 38, 27, gx + 50, 39, fill="#0a2a3a", outline=P["cyan"], width=2, tags="hud")
         c.create_text(gx + 56, 33, text=str(r["bombs"]), fill=LIGHT, anchor="w", font=("Consolas", 10, "bold"), tags="hud")
-        c.create_text(gx + 96, 14, text=f"◈{len(r['imp'])}", fill=P["mag"], anchor="w", font=("Consolas", 10, "bold"), tags="hud")
+        c.create_text(gx + 96, 14, text=f"◈{len(r['eq'])}", fill=P["mag"], anchor="w", font=("Consolas", 10, "bold"), tags="hud")
+        bx0, bx1, by0, by1 = rpg_bounds(r["zone"], r["ext"]) if g["area"] == "over" else (0, 3, 0, 3)
+        ncols, nrows = bx1 - bx0, by1 - by0
+        cs = max(3, min(12, (80 - ncols) // ncols, (RPG_HUD - 4 - nrows) // nrows))
+        mx0, my0 = RPG_PW - 14 - ncols * (cs + 1), 4
+        lx = mx0 - 8
         if g["area"] == "dun":
             label = f"NODE {g['dun']['f']}"
             if g["dun"]["mut"]:
-                c.create_text(RPG_PW - 62, 34, text=RPG_MUTATORS[g["dun"]["mut"]][0], fill=P["yel"], anchor="e",
+                c.create_text(lx, 34, text=RPG_MUTATORS[g["dun"]["mut"]][0], fill=P["yel"], anchor="e",
                               font=("Consolas", 7, "bold"), tags="hud")
         else:
-            label = "INNEN" if g["area"] == "in" else "SEKTOR"
-        c.create_text(RPG_PW - 62, 18, text=label, fill=P["mag"], anchor="e", font=("Consolas", 9, "bold"), tags="hud")
-        mx0, my0, cs = RPG_PW - 54, 4, 12
+            label = "INNEN" if g["area"] == "in" else RPG_BIOMES[rpg_biome(g["ox"], r["seed"], g["oy"])]["short"].upper()
+        c.create_text(lx, 18, text=label, fill=P["mag"], anchor="e", font=("Consolas", 9, "bold"), tags="hud")
+        if g["area"] != "dun":                         # Gefahrenstufe des Sektors, rot wenn sie dem Spieler weit voraus ist
+            lv = self.rpg_area_lv()
+            col = P["red"] if lv >= r["lvl"] + 3 else P["yel"] if lv >= r["lvl"] else P["cyan"]
+            c.create_text(lx, 32, text=f"GEFAHR {lv}", fill=col, anchor="e", font=("Consolas", 8, "bold"), tags="hud")
         if g["area"] != "in":
-            for cx in range(3):
-                for cy in range(3):
-                    x0, y0 = mx0 + cx * (cs + 1), my0 + cy * (cs + 1)
+            for cx in range(bx0, bx1):
+                for cy in range(by0, by1):
+                    x0, y0 = mx0 + (cx - bx0) * (cs + 1), my0 + (cy - by0) * (cs + 1)
+                    if g["area"] == "over" and not rpg_cell_ok(cx, cy, r["seed"], rpg_over_cols(r["zone"]), r["ext"]):
+                        continue
                     if g["area"] == "over":
                         here = (cx, cy) == (g["ox"], g["oy"])
-                        fill = (P["mag"] if blink else LIGHT) if here else "#1a1833"
+                        fill = (P["mag"] if blink else LIGHT) if here else self.rpg_map_color(cx, cy)
                     else:
                         pos, dun = (cx, cy), g["dun"]
                         seen = pos in dun["visited"]
@@ -9619,8 +11523,21 @@ class Nova:
                             continue
                         here = pos == g["dpos"]
                         fill = (P["mag"] if blink else LIGHT) if here else ("#3a1d5a" if seen else "#07050d")
-                    c.create_rectangle(x0, y0, x0 + cs, y0 + cs, fill=fill, outline=P["cyan"], tags="hud")
+                    c.create_rectangle(x0, y0, x0 + cs, y0 + cs, fill=fill, outline=P["cyan"] if cs >= 5 else "", tags="hud")
         c.tag_raise("hud")
+
+    def rpg_map_color(self, cx, cy):
+        """Farbe eines Minimap-Felds: Dorf türkis, neues Netz-Gate rot, schon gehacktes (füllt sich neu) orange."""
+        r = self.s["rpg"]
+        roles = rpg_roles(r["seed"])
+        if (cx, cy) == roles["village"]:
+            return "#0e5a6a"
+        gate = roles["dungeon"] == (cx, cy) if cx < 3 else rpg_extra_role(cx, cy, r["seed"]) == "dungeon"
+        if gate:
+            return "#8a5a12" if rpg_gate_cleared(cx, r["zone"]) else "#a01040"   # orange: füllt sich neu, rot: noch nie gehackt
+        if not (0 <= cx < 3 + RPG_MAX_ZONE and 0 <= cy < RPG_OVER_ROWS):
+            return "#2a2a5e"                             # vom Kartografen angebaut
+        return "#1a1833"
 
     def rpg_draw_heart(self, c, x, y, frac, tag):
         full, empty = "#ff2b6e", "#2a0d1e"
@@ -9657,7 +11574,7 @@ class Nova:
                           font=("Consolas", 10, "bold"), tags="dyn")
             c.create_text((x0 + x1) / 2, y0 + 70, text=p["opts"][i]["desc"], fill=LIGHT, width=x1 - x0 - 14, anchor="n",
                           font=("Consolas", 8), tags="dyn")
-        c.create_text(RPG_PW // 2, RPG_HUD + RPG_PH - 28, text="1/2/3 oder A/D + LEERTASTE · oder anklicken",
+        c.create_text(RPG_PW // 2, RPG_HUD + RPG_PH - 28, text="Zahlentaste oder A/D + LEERTASTE · oder anklicken",
                       fill=DIM, font=("Consolas", 8), tags="dyn")
 
     def rpg_draw(self, now):
@@ -9675,7 +11592,7 @@ class Nova:
             e = p * p * (3 - 2 * p)
             step = e - tr["pa"]
             tr["pa"] = e
-            c.move("room", -tr["d"][0] * W * step, -tr["d"][1] * H * step)
+            c.move("rold", -tr["d"][0] * W * step, -tr["d"][1] * H * step)
             c.move("rnew", -tr["d"][0] * W * step, -tr["d"][1] * H * step)
             self.rpg_draw_player(c, now)
         else:
@@ -9731,9 +11648,13 @@ class Nova:
             boss = next((m for m in g["mons"] if m["boss"]), None)
             if boss:
                 c.create_rectangle(80, HUD + 6, W - 80, HUD + 14, fill="#07050d", outline=P["cyan"], tags="dyn")
+                bph = boss.get("ph", 1)
                 c.create_rectangle(81, HUD + 7, 81 + (W - 162) * max(0, boss["hp"]) / boss["max"], HUD + 13,
-                                   fill=P["mag"], outline="", tags="dyn")
-                c.create_text(W // 2, HUD + 22, text=boss["name"], fill=LIGHT, font=("Consolas", 8, "bold"), tags="dyn")
+                                   fill=(P["mag"], P["yel"], P["red"], P["red"])[min(bph, 4) - 1], outline="", tags="dyn")
+                for th in RPG_BOSS_TH.get(boss.get("nph"), ()):
+                    c.create_line(81 + (W - 162) * th, HUD + 6, 81 + (W - 162) * th, HUD + 14, fill=P["cyan"], tags="dyn")
+                c.create_text(W // 2, HUD + 22, fill=LIGHT, font=("Consolas", 8, "bold"), tags="dyn",
+                              text=boss["name"] + (f" · PHASE {bph}/{boss['nph']}" if boss.get("nph") else ""))
         if g["combo"] >= 2 and now - g["combo_t"] < g["combo_win"]:
             c.create_text(W - 10, HUD + 12, anchor="ne", text=f"KOMBO x{g['combo']}", fill=P["yel"],
                           font=("Consolas", 10, "bold"), tags="dyn")
@@ -9781,19 +11702,22 @@ class Nova:
         r, (max_hp, atk, dfn) = self.s["rpg"], self.rpg_stats()
         g = self.rpg_g
         where = f"Node {g['dun']['f']}" if g["area"] == "dun" else "Sektor"
+        lvl = self.rpg_area_lv()
         try:
             sig = (r["lvl"], r["xp"], r["gold"], int(r["hp"]), max_hp, atk, dfn, r["potions"], r["bombs"], where,
-                   r["floor"], r["best"], r["hearts"], r["wins"], r["seed"], self.sfx_enabled, len(r["imp"]),
+                   r["floor"], r["best"], r["hearts"], r["wins"], r["seed"], self.sfx_enabled, len(r["imp"]), tuple(r["eq"]), r["zone"], lvl, tuple(sorted(r["imp_lv"].items())),
                    tuple(getattr(self, "rpg_lines", [])))
             if sig == ui.get("sig"):
                 return
             ui["sig"] = sig
             ui["stats"].config(text=f"Lv {r['lvl']}  XP {r['xp']}/{25 * r['lvl']}   Credits {r['gold']}\n"
                                     f"HP {int(r['hp'])}/{max_hp}   ATK {atk}  DEF {dfn}   Kits {r['potions']}   EMP {r['bombs']}\n"
-                                    f"{where}   nächste Node {r['floor']} (Rekord {r['best']})   "
+                                    f"{where}   Gefahr {lvl}   Bosse besiegt {r['best'] - 1}   "
                                     f"Herzcontainer {r['hearts']}   Siege {r['wins']}   Netz #{r['seed']}")
             ui["snd"].config(text="🔊 Sound" if self.sfx_enabled else "🔇 Sound")
-            ui["imp"].config(text="Implantate: " + (", ".join(RPG_IMPLANTS[k][0] for k in r["imp"]) or "–"))
+            inv = [k for k in r["imp"] if k not in r["eq"]]
+            ui["imp"].config(text="Eingebaut: " + (", ".join(f"{RPG_IMPLANTS[k][0]} Lv{self.rpg_il(k)}" for k in r["eq"]) or "–")
+                             + (("   Inventar: " + ", ".join(RPG_IMPLANTS[k][0] for k in inv)) if inv else ""))
             ui["log"].config(text="\n".join(getattr(self, "rpg_lines", [])))
         except tk.TclError:
             pass
@@ -9808,9 +11732,14 @@ class Nova:
                 return
             t0, now = time.perf_counter(), time.time()
             g = self.rpg_g
-            dt, g["t"] = min(0.05, now - g["t"]), now
+            raw_dt = now - g["t"]
+            dt, g["t"] = min(0.05, raw_dt), now
             self.rpg_regen()
             active = not g["pause"] and win.focus_displayof() is not None   # ohne Fokus/bei Pause ruht das Spiel
+            if not active:                                  # Raumwechsel/Überblendung laufen nach der Pause genau dort weiter
+                for key in ("trans", "fade"):
+                    if g.get(key):
+                        g[key]["t0"] += raw_dt
             try:
                 if active:
                     g["idle_drawn"] = False
@@ -9829,6 +11758,8 @@ class Nova:
                 g["n"] += 1
                 if g["n"] % 8 == 0:
                     self.rpg_refresh()
+                if active and g["n"] % 300 == 0:                # etwa alle 10 s zwischenspeichern
+                    self.save()
                 if active:
                     delay = max(1, 33 - int((time.perf_counter() - t0) * 1000))   # Zeichenzeit abziehen
                 self.rpg_after = win.after(delay, self.rpg_loop)
@@ -9853,6 +11784,11 @@ class Nova:
             else:
                 self.rpg_dash()
             return
+        if k == "i":
+            if "i" not in g["held"]:
+                g["held"].add("i")
+                self.rpg_imp_menu()
+            return
         if g["pause"]:
             return
         p = g["pick"]
@@ -9860,7 +11796,7 @@ class Nova:
             if k in g["held"]:
                 return
             g["held"].add(k)
-            if k in ("1", "2", "3"):
+            if k in ("1", "2", "3", "4", "5"):
                 self.rpg_pick_choose(int(k) - 1)
             elif k in ("a", "Left"):
                 p["sel"] = (p["sel"] - 1) % len(p["opts"])
@@ -9904,7 +11840,21 @@ class Nova:
         else:
             self.rpg_attack()
 
+    def rpg_reset(self):
+        """Debug: kompletter RPG-Spielstand weg (neue Welt, Level, Credits, Implantate, Boss-Fortschritt, Karte)."""
+        if getattr(self, "rpg_window", None) is not None:
+            self.close_rpg_window()
+        self.rpg_lines = []
+        self.s["rpg"] = default_rpg()
+        self.save()
+
     def close_rpg_window(self):
+        try:
+            self.rpg_snapshot()                                 # Run festhalten, bevor das Fenster weg ist
+        except Exception:
+            pass
+        if getattr(self, "rpg_imp_win", None) is not None:
+            self.rpg_imp_menu_close()
         win, self.rpg_window = getattr(self, "rpg_window", None), None
         self.save()
         try:
@@ -9934,7 +11884,7 @@ class Nova:
         tk.Label(win, text="NOVA · RPG // NETRUNNER", bg=PANEL, fg=ACCENT,
                  font=("Consolas", 16, "bold")).pack(pady=(8, 0))
         tk.Label(win, text="WASD/Pfeile = laufen · Leertaste = Klinge / Sprechen / Öffnen\n"
-                           "B = EMP-Bombe · Q = Nano-Kit · Shift = Rolle · P = Pause · Klick = Schlag\n"
+                           "B = EMP-Bombe · Q = Nano-Kit · Shift = Rolle · P = Pause · I = Implantate · Klick = Schlag\n"
                            "Schlag direkt nach der Rolle = +50% · Kills in Folge = Kombo-Bonus.\n"
                            "Fortschritt wird gespeichert, HP regenerieren offline.",
                  bg=PANEL, fg=DIM, font=("Consolas", 8), wraplength=450).pack(pady=(0, 4))
@@ -9955,6 +11905,9 @@ class Nova:
         ui["snd"] = tk.Button(frame, relief="flat", bg=PANEL2, fg=LIGHT, takefocus=0, font=("Consolas", 9, "bold"),
                               pady=5, command=self.rpg_toggle_sound)
         ui["snd"].pack(side="left", fill="x", padx=3)
+        ui["impbtn"] = tk.Button(frame, text="◈ Implantate (I)", relief="flat", bg=PANEL2, fg=LIGHT, takefocus=0,
+                                 font=("Consolas", 9, "bold"), pady=5, command=self.rpg_imp_menu)
+        ui["impbtn"].pack(side="left", fill="x", padx=3)
         ui["log"] = tk.Label(win, bg=PANEL, fg=LIGHT, font=("Consolas", 9), justify="left",
                              anchor="nw", wraplength=450, height=5)
         ui["log"].pack(fill="x", padx=14, pady=6)
@@ -9962,8 +11915,20 @@ class Nova:
         win.bind("<KeyRelease>", lambda e: self.rpg_key(e, False))
         win.bind("<FocusOut>", lambda e: self.rpg_g["keys"].clear())
         self.rpg_regen()
+        restored = self.rpg_restore_run()
         self.rpg_build_room(time.time())
-        self.rpg_log("Verbindung steht. Finde das Netz-Gate, Choom.")
+        if restored:
+            run = self.s["rpg"]["run"]
+            self.rpg_fix_spot()
+            now = time.time()
+            for d in run["drops"]:
+                self.rpg_g["drops"].append({"k": d["k"], "x": d["x"], "y": d["y"], "v": d["v"], "t0": now,
+                                            "life": d["life"]})
+            self.rpg_log("Run fortgesetzt: " + (f"Node {run['dun']['f']}" if run["area"] == "dun" else "Oberwelt") + ".")
+            if run["offer"]:
+                self.rpg_offer_implants(run["offer"])
+        else:
+            self.rpg_log("Verbindung steht. Finde das Netz-Gate, Choom.")
         self.rpg_refresh()
         win.focus_force()
         self.rpg_after = win.after(33, self.rpg_loop)
